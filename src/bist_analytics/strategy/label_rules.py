@@ -153,3 +153,93 @@ def summarize_reversal_events(events: list[dict]) -> list[dict]:
         out.append(entry)
     out.sort(key=lambda e: (e["mean_forward_5d"] is None, -(e["mean_forward_5d"] or 0)))
     return out
+
+
+INDICATOR_SCAN_RULE = {
+    "metric": "forward_20d of each episode (close-to-close from the episode's first day)",
+    "reversal_definition": ("overbought episode: forward_20d < 0; oversold episode: "
+                            "forward_20d > 0; null when 20 sessions after the episode are past end"),
+    "min_complete_episodes": 2,
+    "candidate_reversal_rate": 0.6,
+    "rule": ("current session still in the scanned extreme (RSI condition true on the last session) "
+             "and >= 2 complete episodes with reversal_20d rate >= 0.6 -> TECHNICAL_REVERSAL_CANDIDATE "
+             "in the reversal direction; otherwise WATCH. In-sample only"),
+}
+
+
+def summarize_indicator_scan(scan: dict, *, rsi_above: float | None = None,
+                             rsi_below: float | None = None) -> dict:
+    """Episode count, 10/20-day reversal rates and mean forward returns, the strongest and the
+    weakest episode by forward_20d, and the INDICATOR_SCAN_RULE label."""
+    episodes = scan["episodes"]
+    out: dict = {"direction": scan["direction"], "episode_count": len(episodes),
+                 "matching_sessions": scan["matching_sessions"],
+                 "episode_first_dates": [e["first_date"] for e in episodes]}
+    for h in (10, 20):
+        complete = [e for e in episodes if e.get(f"forward_{h}d") is not None]
+        out[f"complete_{h}d"] = len(complete)
+        out[f"reversal_rate_{h}d"] = (_r(sum(e[f"reversal_{h}d"] for e in complete) / len(complete))
+                                      if complete else None)
+        out[f"mean_forward_{h}d"] = (_r(sum(e[f"forward_{h}d"] for e in complete) / len(complete))
+                                     if complete else None)
+    complete = [e for e in episodes if e.get("forward_20d") is not None]
+    if complete:
+        best = max(complete, key=lambda e: e["forward_20d"])
+        worst = min(complete, key=lambda e: e["forward_20d"])
+        out["highest_forward_20d"] = {"first_date": best["first_date"], "forward_20d": best["forward_20d"]}
+        out["lowest_forward_20d"] = {"first_date": worst["first_date"], "forward_20d": worst["forward_20d"]}
+    last_rsi = scan["last_session"]["rsi"]
+    in_extreme = last_rsi is not None and (
+        last_rsi > rsi_above if rsi_above is not None else last_rsi <= rsi_below)
+    out["last_session_in_extreme"] = bool(in_extreme)
+    rate = out["reversal_rate_20d"]
+    ok = (in_extreme and out["complete_20d"] >= INDICATOR_SCAN_RULE["min_complete_episodes"]
+          and rate is not None and rate >= INDICATOR_SCAN_RULE["candidate_reversal_rate"])
+    out["label_by_rule"] = "TECHNICAL_REVERSAL_CANDIDATE" if ok else "WATCH"
+    out["reversal_direction"] = "down" if scan["direction"] == "overbought" else "up"
+    return out
+
+
+PERIOD_RANK_RULE = {
+    "metric": "total_return (adjusted close, first to last session in the window)",
+    "rule": "tickers ranked by total_return, highest first; descriptive only, no label",
+}
+
+
+def rank_period_returns(rows: list[dict]) -> list[dict]:
+    ranked = sorted((r for r in rows if r.get("total_return") is not None),
+                    key=lambda r: (-r["total_return"], r["ticker"]))
+    return [{"rank": i + 1, "ticker": r["ticker"], "total_return": r["total_return"],
+             "max_drawdown": r.get("max_drawdown")} for i, r in enumerate(ranked)]
+
+
+def _pct(value) -> str:
+    return "n/a" if value is None else f"{value * 100:+.2f}%"
+
+
+def episode_lines(episodes: list[dict], direction: str) -> list[str]:
+    """One plain sentence per episode, ready to quote (percentages = fraction x 100)."""
+    lines = []
+    for e in episodes:
+        if direction == "overbought":
+            band = (f"close above upper band on {e['close_above_upper_band_days']} of {e['days']} days"
+                    f" (high touched it on {e['high_touched_upper_band_days']})")
+        else:
+            band = (f"low touched lower band on {e['low_touched_lower_band_days']} of {e['days']} days"
+                    f" (close below it on {e['close_below_lower_band_days']})")
+        outcome = {True: "reversal", False: "no reversal", None: "not yet known"}[e.get("reversal_20d")]
+        lines.append(f"{e['first_date']} to {e['last_date']}: extreme RSI {e['extreme_rsi']}, {band}; "
+                     f"next 10 sessions {_pct(e.get('forward_10d'))}, next 20 sessions "
+                     f"{_pct(e.get('forward_20d'))} -> {outcome}")
+    return lines or ["no session in the window met the condition"]
+
+
+def period_lines(rows: list[dict]) -> list[str]:
+    ranked = sorted(rows, key=lambda r: -(r.get("total_return") or float("-inf")))
+    return [f"{i + 1}. {r['ticker']}: total return {_pct(r['total_return'])} "
+            f"({r['first_session']} close {r['start_close']} -> {r['last_session']} close {r['end_close']}); "
+            f"max drawdown {_pct(r['max_drawdown'])} from peak {r['max_drawdown_peak_date']} "
+            f"to trough {r['max_drawdown_trough_date']}; highest close {r['highest_close']} on "
+            f"{r['highest_close_date']}; lowest close {r['lowest_close']} on {r['lowest_close_date']}, "
+            f"rise from it to end {_pct(r['return_from_lowest_close_to_end'])}"
+            for i, r in enumerate(ranked)]

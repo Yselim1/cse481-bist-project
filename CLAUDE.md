@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-CSE481 term project. The original THYAO.IS single-ticker research pipeline is still the deepest-worked example, but the repo has grown into a 10-ticker, multi-sector BIST research harness driven by a **locally hosted fine-tuned LLM** (Qwen 2.5 3B + LoRA via Ollama). It imports Fintables financials, caches Yahoo prices, computes technical/fundamental scores, backtests explicit rules, and exposes 21 MCP tools (including a BM25 knowledge-base search for RAG) to the agent.
+CSE481 term project. The original THYAO.IS single-ticker research pipeline is still the deepest-worked example, but the repo has grown into a 10-ticker, multi-sector BIST research harness driven by a **locally hosted fine-tuned LLM** (Qwen 2.5 3B + LoRA via Ollama). It imports Fintables financials, caches Yahoo prices, computes technical/fundamental scores, backtests explicit rules, and exposes 23 MCP tools (including a BM25 knowledge-base search for RAG) to the agent.
 
 Three studies coexist:
 - **Primary THYAO study** (`config/tms29.yaml`): 2025–September 2026, 238 TMS 29 observations, preserved untouched as the "one worked example."
@@ -105,12 +105,12 @@ config/tms29.yaml → CLI → build_analysis() → evaluate() → create_report(
 - **`cli.py`** — Command-line entry point with subcommands: `run`, `fetch` (iterates universe tickers), `import-tms29`, `import-originals`, `import-fintables`, `template`.
 - **`config.py`** — Pydantic models. New fields: `universe: list[str]`, `sector_map: dict[str, str]`. Ticker shape validated by regex.
 - **`schemas.py`** — `FinancialObservation`; `EDUCATIONAL_LABELS` (8-tuple), `GATE_STATES` (5-tuple), `EvidenceItem`, `EvidenceBundle`, `AgentAnswer`.
-- **`analysis/`** — `indicators.py` (SMA/EMA/RSI/MACD/volume + Bollinger, ATR, KAMA, Supertrend), `fundamentals.py`, `levels.py`, `scoring.py`, `reversals.py` (detect_reversal_events), `grouping.py` (sector peer rankings + weekday tests), `gate.py` (5-state quality gate), `evidence.py` (EvidenceBundle builder).
+- **`analysis/`** — `period.py` (window return/drawdown, RSI/Bollinger episode scan), `indicators.py` (SMA/EMA/RSI/MACD/volume + Bollinger, ATR, KAMA, Supertrend), `fundamentals.py`, `levels.py`, `scoring.py`, `reversals.py` (detect_reversal_events), `grouping.py` (sector peer rankings + weekday tests), `gate.py` (5-state quality gate), `evidence.py` (EvidenceBundle builder).
 - **`backtest/`** — `engine.py` (order execution, persistent position state, next-open fills), `metrics.py` (Sharpe, drawdown, win rate, exposure, costs).
 - **`strategy/rules.py`** — BUY/SELL/HOLD signal generation from scores and indicator state; `INTERNAL_TO_EDUCATIONAL` maps to the 8 labels.
 - **`scenarios/`** — Four scenario builders: `sector_laggard`, `weekday_patterns`, `reversal_events`, `fundamental_reaction`. `scripts/build_scenarios.py` runs them.
 - **`data/`** — `market.py` (Yahoo wrapper; shape-validated — no hardcoded whitelist), `tms29.py`, `originals.py`, `context.py` (per-ticker KAP paths), `macro.py` (TCMB EVDS + TÜİK CPI release-date aligned; no series are cached under `data/raw/macro/`, so `get_macro_context` returns nulls).
-- **`mcp/server.py`** — 21 read-only MCP tools over stdio: the original 10 plus `search_knowledge_base` (RAG) and `get_index_history`, `detect_reversal_events`, `rank_sector_relative_strength`, `test_weekday_pattern`, `calculate_fundamental_change`, `get_macro_context`, `get_news_events`, `get_speech_features`, `check_data_quality`, `build_evidence_bundle`.
+- **`mcp/server.py`** — 23 read-only MCP tools over stdio: the original 10 plus `get_period_performance`, `scan_indicator_events` (date-range return/drawdown and RSI/Bollinger event scans), `search_knowledge_base` (RAG) and `get_index_history`, `detect_reversal_events`, `rank_sector_relative_strength`, `test_weekday_pattern`, `calculate_fundamental_change`, `get_macro_context`, `get_news_events`, `get_speech_features`, `check_data_quality`, `build_evidence_bundle`.
 - **`harness/evaluation.py`** — Multi-scenario deterministic scoring + §30 metric checks (grader-only; never imported on the agent path).
 - **`harness/grounding.py`** — post-hoc audit: every figure in a final answer must match a tool output (stored in each trace; never rewrites the answer).
 - **`strategy/label_rules.py`** — single source of the educational-label thresholds; tools return them as `label_rule`, and the dataset builder imports them.
@@ -136,9 +136,9 @@ config/tms29.yaml → CLI → build_analysis() → evaluate() → create_report(
 - **Execution model**: Close-of-day signal → next session open fill. Commission 10 bps + slippage 5 bps. Cash earns zero. Returns are nominal TRY.
 - **EMA seeding**: EMAs are SMA-seeded to avoid NaN on startup.
 
-### MCP Tools (21 read-only)
+### MCP Tools (23 read-only)
 
-Exposed by `bist_analytics.mcp.server`: `project_status`, `get_context_events`, `get_stock_history`, `calculate_indicators`, `find_support_resistance`, `get_fundamental_metrics`, `calculate_scores`, `run_backtest`, `generate_signal`, `generate_report`, `get_index_history`, `detect_reversal_events`, `rank_sector_relative_strength`, `test_weekday_pattern`, `calculate_fundamental_change`, `get_macro_context`, `get_news_events`, `get_speech_features`, `check_data_quality`, `build_evidence_bundle`, `search_knowledge_base`.
+Exposed by `bist_analytics.mcp.server`: `project_status`, `get_context_events`, `get_stock_history`, `calculate_indicators`, `find_support_resistance`, `get_fundamental_metrics`, `calculate_scores`, `run_backtest`, `generate_signal`, `generate_report`, `get_index_history`, `detect_reversal_events`, `rank_sector_relative_strength`, `test_weekday_pattern`, `calculate_fundamental_change`, `get_macro_context`, `get_news_events`, `get_speech_features`, `check_data_quality`, `build_evidence_bundle`, `search_knowledge_base`, `get_period_performance`, `scan_indicator_events`.
 
 ### 8-label action space (frozen in `schemas.py`)
 

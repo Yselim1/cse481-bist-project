@@ -46,7 +46,7 @@ def _technical_only_scores(ticker, as_of):
     from bist_analytics.analysis.levels import find_support_resistance
     a = analysis()
     config = a.config.strategy
-    prices = a.universe_prices[ticker]
+    prices = a.universe_prices[canonical_ticker(ticker)]
     levels, _, _ = find_support_resistance(prices, config)
     frame = calculate_indicators(prices, config).join(levels).loc[:parsed_date(as_of)]
     row = frame.iloc[-1]
@@ -75,8 +75,20 @@ def parsed_date(value):
         raise ToolError("INVALID_DATE: use a calendar date in YYYY-MM-DD format") from exc
 
 
+def canonical_ticker(ticker):
+    """Accept a bare BIST code ('KRDMD') for a universe ticker ('KRDMD.IS'); anything else is
+    returned unchanged so unknown symbols still fail with INVALID_SYMBOL."""
+    a = analysis()
+    known = {a.config.ticker, *a.universe_prices}
+    if ticker in known or not isinstance(ticker, str):
+        return ticker
+    candidate = f"{ticker.strip().upper()}.IS"
+    return candidate if candidate in known else ticker
+
+
 def selected(ticker, as_of):
     a = analysis()
+    ticker = canonical_ticker(ticker)
     if ticker == a.config.ticker:
         features = a.features
     elif ticker in a.universe_prices:
@@ -433,6 +445,78 @@ def search_knowledge_base(query: str, ticker: str | None = None, as_of: str | No
     except FileNotFoundError as exc:
         raise ToolError("KB_MISSING: run scripts/build_rag_kb.py") from exc
     return envelope({"query": query, "hits": [h.as_dict() for h in hits]}, as_of, ticker=ticker)
+
+
+MAX_WINDOW_SESSIONS = 1500
+
+
+def _window(ticker: str, start: str, end: str):
+    """Sessions in [start, end] (both inclusive) for one ticker."""
+    first, last = parsed_date(start), parsed_date(end)
+    if first >= last:
+        raise ToolError("INVALID_WINDOW: start must be before end")
+    features = selected(ticker, end)
+    window = features.loc[first:last]
+    if len(window) < 2:
+        raise ToolError("WINDOW_TOO_SHORT: fewer than 2 cached sessions in [start, end]")
+    if len(window) > MAX_WINDOW_SESSIONS:
+        raise ToolError(f"LIMIT_OUT_OF_RANGE: window has more than {MAX_WINDOW_SESSIONS} sessions")
+    return window
+
+
+@server.tool(annotations=READ_ONLY)
+def get_period_performance(tickers: list[str], start: str, end: str) -> dict[str, Any]:
+    """Total return, maximum drawdown (with its peak and trough dates), highest/lowest close
+    and the return from the lowest close to end, for 1-10 tickers over [start, end] inclusive.
+    Uses adjusted closes; total_return_raw_close is the unadjusted figure. Ranks tickers."""
+    from bist_analytics.analysis.period import period_performance
+    if isinstance(tickers, str):
+        tickers = [t.strip() for t in tickers.split(",") if t.strip()]
+    if not 1 <= len(tickers) <= 10:
+        raise ToolError("LIMIT_OUT_OF_RANGE: give 1-10 tickers")
+    tickers = [canonical_ticker(t) for t in tickers]
+    rows = [{"ticker": t, **period_performance(_window(t, start, end))} for t in tickers]
+    return envelope(rows, end, ticker=tickers[0] if len(tickers) == 1 else None,
+                    window={"start": start, "end_inclusive": end},
+                    label_rule=label_rules.PERIOD_RANK_RULE,
+                    ranking=label_rules.rank_period_returns(rows),
+                    answer_lines=label_rules.period_lines(rows))
+
+
+@server.tool(annotations=READ_ONLY)
+def scan_indicator_events(ticker: str, start: str, end: str, rsi_above: float | None = None,
+                          rsi_below: float | None = None, band: str | None = None) -> dict[str, Any]:
+    """List every session in [start, end] with RSI(14) > rsi_above or RSI(14) <= rsi_below
+    (give exactly one), optionally only when the session touched the Bollinger(20,2) band
+    (band='upper': high >= upper band; band='lower': low <= lower band). Consecutive sessions
+    are grouped into episodes; each reports dates, RSI, band touches/closes outside the band,
+    and the 10/20-session forward return (null if it would need data after end)."""
+    from bist_analytics.analysis.period import scan_indicator_events as scan
+    ticker = canonical_ticker(ticker)
+    if rsi_above is not None and rsi_above < 50:
+        raise ToolError(f"INVALID_ARGUMENT: rsi_above={rsi_above} is not an overbought level; for "
+                        f"'RSI fell to or below {rsi_above:g}' call again with rsi_below={rsi_above:g}")
+    if rsi_below is not None and rsi_below > 50:
+        raise ToolError(f"INVALID_ARGUMENT: rsi_below={rsi_below} is not an oversold level; for "
+                        f"'RSI rose above {rsi_below:g}' call again with rsi_above={rsi_below:g}")
+    if band == "lower" and rsi_above is not None:
+        raise ToolError("INVALID_ARGUMENT: band='lower' is the oversold scan; use rsi_below "
+                        "(RSI fell to or below a level, e.g. rsi_below=30) with band='lower'")
+    if band == "upper" and rsi_below is not None:
+        raise ToolError("INVALID_ARGUMENT: band='upper' is the overbought scan; use rsi_above "
+                        "(RSI rose above a level, e.g. rsi_above=70) with band='upper'")
+    window = _window(ticker, start, end)
+    try:
+        result = scan(window, rsi_above=rsi_above, rsi_below=rsi_below, band=band)
+    except ValueError as exc:
+        raise ToolError(f"INVALID_ARGUMENT: {exc}") from exc
+    summary = label_rules.summarize_indicator_scan(result, rsi_above=rsi_above, rsi_below=rsi_below)
+    summary["episode_lines"] = label_rules.episode_lines(result["episodes"], result["direction"])
+    condition = {"rsi_above": rsi_above, "rsi_below": rsi_below, "band": band}
+    return envelope(result["episodes"], end, ticker=ticker,
+                    window={"start": start, "end_inclusive": end, "sessions": len(window)},
+                    condition=condition, label_rule=label_rules.INDICATOR_SCAN_RULE,
+                    summary=summary, last_session=result["last_session"])
 
 
 def main():

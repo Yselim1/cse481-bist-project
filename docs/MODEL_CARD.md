@@ -22,7 +22,7 @@
 ## Intended use
 
 A **teaching aid** for CSE481. It answers questions about BIST equities from cached Yahoo
-prices, Fintables TMS 29 statements (THYAO) and KAP events, through 21 read-only MCP tools.
+prices, Fintables TMS 29 statements (THYAO) and KAP events, through 23 read-only MCP tools.
 Every answer ends in one of the 8 educational labels:
 
 `HOLD · WATCH · INVESTIGATE · POTENTIAL_CATCH_UP_CANDIDATE · TECHNICAL_REVERSAL_CANDIDATE ·
