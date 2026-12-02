@@ -25,20 +25,26 @@ def test_period_performance_return_drawdown_and_extremes():
     assert p["total_return_raw_close"] == pytest.approx(0.10)
 
 
-def test_scan_groups_consecutive_sessions_and_uses_only_window_for_forward_returns():
-    closes = [100.0] * 30
-    rsi = [50.0] * 30
+def test_scan_groups_consecutive_sessions_and_flags_outcomes_after_end():
+    closes = [100.0] * 40
+    rsi = [50.0] * 40
     rsi[2] = rsi[3] = 85.0  # one episode of two sessions
-    rsi[25] = 82.0          # too late for a 10-day forward return
-    closes[12], closes[22] = 95.0, 90.0
+    rsi[25] = 82.0          # inside the window, but its 10-day outcome lies after end
+    rsi[35] = 90.0          # after end: must not be detected
+    closes[12], closes[22], closes[35] = 95.0, 90.0, 120.0
     f = _frame(closes, rsi)
-    out = scan_indicator_events(f, rsi_above=80)
-    assert out["matching_sessions"] == 3
+    end = f.index[29]
+    out = scan_indicator_events(f, rsi_above=80, end=end)
+    assert out["matching_sessions"] == 3 and out["last_session"]["date"] == str(end.date())
     first, late = out["episodes"]
     assert (first["first_date"], first["days"], first["extreme_rsi"]) == ("2024-01-03", 2, 85.0)
     assert first["forward_10d"] == pytest.approx(-0.05) and first["reversal_10d"] is True
-    assert first["forward_20d"] == pytest.approx(-0.10) and first["reversal_20d"] is True
-    assert late["forward_10d"] is None and late["reversal_20d"] is None
+    assert first["forward_20d"] == pytest.approx(-0.10) and first["forward_20d_known_at_end"] is True
+    assert late["forward_10d"] == pytest.approx(0.20) and late["forward_10d_known_at_end"] is False
+    assert late["forward_20d"] is None and late["reversal_20d"] is None
+    summary = lr.summarize_indicator_scan(out, rsi_above=80)
+    assert summary["complete_10d"] == 1  # the after-end outcome is not used for the label
+    assert "after end date" in lr.episode_lines(out["episodes"], "overbought")[1]
 
 
 def test_scan_band_filter_and_argument_validation():

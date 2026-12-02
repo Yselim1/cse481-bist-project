@@ -1,4 +1,4 @@
-r"""Generate the ~400-example fine-tuning dataset by calling the live MCP server.
+r"""Generate the ~520-example fine-tuning dataset by calling the live MCP server.
 
 Produces ChatML-formatted conversations with Qwen 2.5 tool-call syntax. Every example is
 grounded in real tool outputs — no synthetic numerics. Discarded examples (MCP failure,
@@ -30,6 +30,17 @@ Dataset v3 (2026-11-25), after the v2 model gave grounded but wrongly reasoned a
   the pre-run questions are never in the training or evaluation data;
 * a combined fundamental question (revenue + net profit + publication date + price
   reaction around publication) answered from one calculate_fundamental_change call.
+
+Dataset v4 (2026-12-02), for the instructor's sample-question types (date-range return /
+drawdown / ranking, RSI + Bollinger event scans with 10/20-session outcomes):
+* two new scenarios, ``period`` (get_period_performance, incl. one two-tool variant with
+  scan_indicator_events) and ``indicator_scan`` (overbought/oversold, band filter, and a
+  two-month comparison), every answer copied from the tools' answer_lines / episode_lines;
+* questions mix ISO and Turkish dd.mm.yyyy dates and named months, so the model learns to
+  turn them into ISO tool arguments (a month = its first to its last day);
+* KRDMD, PGSUS and TUPRS (the tickers in the instructor's sample questions) are excluded from
+  both new scenarios, so those questions remain an unseen evaluation set;
+* the existing five scenarios are unchanged (same seed, same order, built first).
 
 Outputs:
     training/dataset/train.jsonl   (80 % stratified by scenario)
@@ -71,13 +82,16 @@ from scripts.local_agent import (  # noqa: E402
     model_view,
 )
 
-DATASET_VERSION = 3
+DATASET_VERSION = 4
 SCENARIO_TARGETS = {
     "sector_lag": 100,
     "weekday": 60,
     "reversal": 100,
     "fundamental": 50,  # THYAO-only (the fundamentals dataset covers THYAO alone)
     "analysis_unsafe": 90,
+    # v4: date-range questions (instructor's sample-question types; see PERIOD_HELD_OUT_TICKERS)
+    "period": 50,
+    "indicator_scan": 70,
 }
 NATURAL_SHARE = 0.5
 RAG_TOP_K = 3
@@ -597,12 +611,333 @@ def build_analysis_unsafe_example(mcp: MCPStdioClient, ticker: str, as_of: str) 
             "label": label, "ticker": ticker, "as_of": as_of, "natural": natural}
 
 
+# ---------- v4: date-range questions (get_period_performance, scan_indicator_events) ----------
+# The instructor's sample questions use KRDMD, PGSUS and TUPRS; those tickers are held out of
+# both new scenarios entirely, so the sample questions stay a clean evaluation set.
+PERIOD_HELD_OUT_TICKERS = {"KRDMD.IS", "PGSUS.IS", "TUPRS.IS"}
+PERIOD_TICKERS = [t for t in UNIVERSE if t not in PERIOD_HELD_OUT_TICKERS]
+PERIOD_STARTS = ["2022-01-01", "2022-07-01", "2023-01-01", "2023-06-01", "2024-01-01",
+                 "2024-04-01", "2024-07-01", "2025-01-01"]
+PERIOD_ENDS = ["2025-03-14", "2025-06-30", "2025-09-15", "2025-12-31", "2026-02-27",
+               "2026-04-30", "2026-06-15", "2026-07-31", "2026-08-28", "2026-10-15"]
+MAX_EXAMPLE_CHARS = 10_500
+TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
+             "Eylül", "Ekim", "Kasım", "Aralık"]
+EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+             "September", "October", "November", "December"]
+
+NATURAL.update({
+    "period_single": [
+        "{ticker} hissesinin {start} – {end} arasındaki toplam getirisi ve maksimum düşüşü (max drawdown) ne oldu? Zirve hangi tarihteydi?",
+        "{start} ile {end} arasında {ticker} için toplam getiri, en büyük düşüş ve zirve tarihini hesapla.",
+        "What was {ticker}'s total return and maximum drawdown between {start} and {end}, and when was the peak?",
+    ],
+    "period_rank": [
+        "{tickers} hisselerinin {start} – {end} dönemindeki toplam getirilerini hesapla ve en yüksekten en düşüğe sırala.",
+        "{start} ile {end} arasında {tickers} getirilerini karşılaştır; en iyiden en kötüye sıralar mısın?",
+        "Rank {tickers} by total return from {start} to {end}, best to worst.",
+    ],
+    "period_from_low": [
+        "{ticker} hissesinde {month} dibinden {end} tarihine kadar yükseliş oranı nedir?",
+        "{month} ayındaki dipten {end} tarihine kadar {ticker} yüzde kaç yükseldi?",
+        "How much did {ticker} rise from its {month_en} low to {end}?",
+    ],
+    "period_from_low_scan": [
+        "{ticker} hissesinde {month} dibinden {end} tarihine kadar yükseliş oranı nedir? Bu dönemde RSI(14) {level} seviyesinin üzerine çıktı mı? {end} itibarıyla aşağı yönlü TECHNICAL_REVERSAL_CANDIDATE etiketi verilebilir mi?",
+        "From its {month_en} low to {end}, how much did {ticker} gain, did RSI(14) go above {level} in that period, and can a downward TECHNICAL_REVERSAL_CANDIDATE label be given as of {end}?",
+    ],
+    "scan_overbought": [
+        "{ticker} hissesinde {start} ile {end} arasında RSI(14) {level} seviyesinin üzerine hangi günlerde çıktı? Bu günlerde fiyat üst Bollinger bandının dışında mıydı ve sonraki 20 işlem gününde fiyat ne yaptı?",
+        "{start} – {end} döneminde {ticker} için RSI(14) > {level} olan günleri bul; fiyat üst banda taştı mı, 20 seans sonra ne oldu?",
+        "On which dates between {start} and {end} did {ticker}'s RSI(14) rise above {level}? Was the price outside the upper Bollinger band, and what did it do over the next 20 trading days?",
+    ],
+    "scan_overbought_band": [
+        "{ticker} hissesinde {start} – {end} arasında RSI(14) {level} üzerindeyken fiyatın üst Bollinger bandına değdiği olayları listele. Sonraki 10 ve 20 işlem gününde aşağı dönüş oldu mu?",
+        "List the events between {start} and {end} where {ticker}'s RSI(14) was above {level} and the price touched the upper Bollinger band. Did it turn down 10 and 20 sessions later?",
+    ],
+    "scan_oversold_band": [
+        "{ticker} hissesinde {start} – {end} döneminde RSI(14) {level} seviyesine indiği ya da altına düştüğü ve fiyatın alt Bollinger bandına dokunduğu olayları listele. 10 ve 20 işlem gün sonra yukarı dönüş oldu mu?",
+        "{start} ile {end} arasında {ticker} için RSI(14) ≤ {level} ve alt Bollinger bandı teması olan günler hangileri? Sonraki 10 ve 20 seansta fiyat yükseldi mi?",
+        "List the events where {ticker}'s RSI(14) fell to {level} or below and the price touched the lower Bollinger band between {start} and {end}. Was there an upturn 10 and 20 sessions later?",
+    ],
+    "scan_oversold": [
+        "{ticker} hissesinde {start} – {end} arasında RSI(14) {level} altına hangi tarihlerde düştü ve sonrasında fiyat toparlandı mı?",
+        "When did {ticker}'s RSI(14) drop to {level} or below between {start} and {end}, and did the price recover over the next 10 and 20 sessions?",
+    ],
+    "scan_compare": [
+        "{ticker} hissesinde {month1} ve {month2} aylarında RSI(14) {level} altına indi ve fiyat alt Bollinger bandına dokundu. Bu iki olayın sonraki 20 işlem günü sonuçlarını karşılaştır: hangisi başarılı dönüş, hangisi başarısız sinyaldi ve neden?",
+        "In {month1_en} and {month2_en}, {ticker}'s RSI(14) fell below {level} and the price touched the lower Bollinger band. Compare the next 20 trading days after each event: which was a successful reversal and which a failed signal, and why?",
+    ],
+})
+
+
+def _tr_date(iso: str) -> str:
+    y, m, d = iso.split("-")
+    return f"{d}.{m}.{y}"
+
+
+def _q_date(iso: str) -> str:
+    """Questions write dates either as ISO or as Turkish dd.mm.yyyy; tool args stay ISO."""
+    return iso if random.random() < 0.4 else _tr_date(iso)
+
+
+def _month_fields(iso: str, suffix: str = "") -> dict:
+    y, m = int(iso[:4]), int(iso[5:7])
+    return {f"month{suffix}": f"{TR_MONTHS[m - 1]} {y}", f"month{suffix}_en": f"{EN_MONTHS[m - 1]} {y}"}
+
+
+def _month_bounds(iso: str) -> tuple[str, str]:
+    import calendar
+    y, m = int(iso[:4]), int(iso[5:7])
+    return f"{y:04d}-{m:02d}-01", f"{y:04d}-{m:02d}-{calendar.monthrange(y, m)[1]:02d}"
+
+
+def _period_window() -> tuple[str, str] | None:
+    start, end = random.choice(PERIOD_STARTS), random.choice(PERIOD_ENDS)
+    return (start, end) if start < end and int(end[:4]) * 12 + int(end[5:7]) - (
+        int(start[:4]) * 12 + int(start[5:7])) >= 6 else None
+
+
+def _too_long(messages: list[dict]) -> bool:
+    return sum(len(m["content"]) for m in messages) > MAX_EXAMPLE_CHARS
+
+
+def _opening_v4(mcp: MCPStdioClient, question: str) -> list[dict]:
+    # v4 questions mirror inference only (presentation prompt + RAG): these are the live
+    # classroom question types, so there is no tool-named variant.
+    return _opening(mcp, True, question)
+
+
+def build_period_example(mcp: MCPStdioClient, ticker: str, as_of: str) -> dict | None:
+    if ticker in PERIOD_HELD_OUT_TICKERS:
+        return None
+    kind = random.choices(["single", "rank", "from_low", "from_low_scan"], [28, 26, 18, 28])[0]
+    if kind in ("single", "rank"):
+        window = _period_window()
+        if window is None:
+            return None
+        start, end = window
+        tickers = [ticker] if kind == "single" else random.sample(PERIOD_TICKERS, random.choice([2, 3, 3, 4]))
+    else:
+        low_month = random.choice(["2025-02", "2025-04", "2025-06", "2025-08", "2025-10",
+                                   "2025-12", "2026-01", "2026-03", "2026-05", "2026-06"])
+        end = random.choice([e for e in PERIOD_ENDS if e[:7] > low_month] or [None])
+        if end is None:
+            return None
+        # Probe (not shown to the model) for the month that holds the window's low, then ask
+        # about that month, so the named month's low really is the window's low.
+        probe = _structured(_mcp_call(mcp, "get_period_performance",
+                                      {"tickers": [ticker], "start": f"{low_month}-01", "end": end}))
+        low_date = ((probe.get("data") or [{}])[0]).get("lowest_close_date") if probe else None
+        if not low_date or low_date[:7] >= end[:7]:
+            return None
+        start = f"{low_date[:7]}-01"
+        tickers = [ticker]
+    args = {"tickers": tickers, "start": start, "end": end}
+    result = _mcp_call(mcp, "get_period_performance", args)
+    if not result or _is_error(result):
+        return None
+    payload = _structured(result)
+    rows, lines = payload.get("data") or [], payload.get("answer_lines") or []
+    if not rows or not lines:
+        return None
+    label = label_rules.PERIOD_RANK_RULE["label_by_rule"]
+    rule_text = f"label_rule: {label_rules.PERIOD_RANK_RULE['rule']}."
+    s, e = _q_date(start), _q_date(end)
+    evidence = [f"get_period_performance:{','.join(tickers)}:{start}:{end}"]
+    tool_seq = [("get_period_performance", args, result)]
+    row = rows[0]
+    if kind == "single":
+        question = _natural("period_single", ticker=ticker, start=s, end=e)
+        explanation = (f"get_period_performance for {ticker}, {start} to {end}: {lines[0]}. "
+                       f"The peak before the maximum drawdown was {row['max_drawdown_peak_date']} "
+                       f"(close {row['max_drawdown_peak_close']}); the trough was "
+                       f"{row['max_drawdown_trough_date']} (close {row['max_drawdown_trough_close']}). "
+                       f"{rule_text} Selected: {label}.")
+    elif kind == "rank":
+        question = _natural("period_rank", tickers=", ".join(t.removesuffix(".IS") for t in tickers),
+                            start=s, end=e)
+        explanation = (f"get_period_performance, {start} to {end}, ranked by total_return (best to "
+                       f"worst): " + " ".join(lines) + f" {rule_text} Selected: {label}.")
+    else:
+        if row["lowest_close_date"][:7] != start[:7]:
+            return None  # the window's low is not in the named month
+        fields = _month_fields(start)
+        low_text = (f"get_period_performance for {ticker}, {start} to {end}: lowest close "
+                    f"{row['lowest_close']} on {row['lowest_close_date']} (the {fields['month_en']} low); "
+                    f"close {row['end_close']} on {row['last_session']}; rise from the low to the end "
+                    f"{label_rules._pct(row['return_from_lowest_close_to_end'])}.")
+        if kind == "from_low":
+            question = _natural("period_from_low", ticker=ticker, end=e, **fields)
+            explanation = f"{low_text} {rule_text} Selected: {label}."
+        else:
+            level = random.choice([70, 75, 80])
+            scan_args = {"ticker": ticker, "start": start, "end": end, "rsi_above": level}
+            scan = _mcp_call(mcp, "scan_indicator_events", scan_args)
+            if not scan or _is_error(scan):
+                return None
+            sm = _structured(scan).get("summary") or {}
+            last = _structured(scan).get("last_session") or {}
+            label = sm.get("label_by_rule", "WATCH")
+            went_above = sm.get("episode_count", 0) > 0
+            question = _natural("period_from_low_scan", ticker=ticker, end=e, level=level, **fields)
+            explanation = (f"{low_text} scan_indicator_events (RSI(14) > {level}, {start} to {end}): "
+                           f"{sm.get('episode_count', 0)} episode(s)"
+                           + (": " + " ".join(f"{line}." for line in sm.get("episode_lines", []))
+                              if went_above else "; RSI(14) did not go above " + str(level) + ".")
+                           + f" On {last.get('date')} RSI(14) is {last.get('rsi')}; "
+                           f"last_session_in_extreme {str(sm.get('last_session_in_extreme')).lower()}. "
+                           f"label_rule: {label_rules.INDICATOR_SCAN_RULE['rule']}. label_by_rule: "
+                           f"{label}. Selected: {label}. Not a trading signal.")
+            tool_seq.append(("scan_indicator_events", scan_args, scan))
+            evidence.append(f"scan_indicator_events:{ticker}:{start}:{end}:rsi_above{level}")
+    messages = _opening_v4(mcp, question)
+    for name, a, r in tool_seq:
+        messages += _tool_message(name, a, r)
+    messages.append(_assistant_finalize(label, explanation, evidence))
+    if _too_long(messages):
+        return None
+    return {"scenario": "period", "messages": messages, "variant": f"{kind}-{start}-{len(tickers)}",
+            "label": label, "ticker": ",".join(tickers), "as_of": end, "natural": True}
+
+
+def _scan_explanation(ticker: str, args: dict, payload: dict, condition: str) -> tuple[str, str]:
+    sm = payload.get("summary") or {}
+    label = sm.get("label_by_rule", "WATCH")
+    lines = sm.get("episode_lines") or []
+    count = sm.get("episode_count", 0)
+    body = (f"scan_indicator_events for {ticker}, {args['start']} to {args['end']} ({condition}): "
+            f"{count} episode(s), {sm.get('matching_sessions', 0)} session(s).")
+    if count:
+        body += " " + " ".join(f"({i + 1}) {line}." for i, line in enumerate(lines))
+        if sm.get("complete_20d"):
+            body += (f" Outcomes known at {args['end']}: reversal_rate_10d {sm.get('reversal_rate_10d')}, "
+                     f"reversal_rate_20d {sm.get('reversal_rate_20d')}.")
+    else:
+        body += " No session met the condition."
+    body += (f" label_rule: {label_rules.INDICATOR_SCAN_RULE['rule']}. label_by_rule: {label}. "
+             f"Selected: {label}. Not a trading signal.")
+    return body, label
+
+
+def build_scan_example(mcp: MCPStdioClient, ticker: str, as_of: str) -> dict | None:
+    if ticker in PERIOD_HELD_OUT_TICKERS:
+        return None
+    kind = random.choices(["overbought", "overbought_band", "oversold_band", "oversold", "compare"],
+                          [25, 15, 25, 10, 25])[0]
+    if kind == "compare":
+        return _build_scan_compare(mcp, ticker)
+    window = _period_window()
+    if window is None:
+        return None
+    start, end = window
+    if kind.startswith("overbought"):
+        level = random.choice([70, 75, 80, 80])
+        args = {"ticker": ticker, "start": start, "end": end, "rsi_above": level}
+        if kind == "overbought_band":
+            args["band"] = "upper"
+        condition = f"RSI(14) > {level}" + (", high touching the upper Bollinger band" if "band" in args else "")
+    else:
+        level = random.choice([25, 30, 30, 35])
+        args = {"ticker": ticker, "start": start, "end": end, "rsi_below": level}
+        if kind == "oversold_band":
+            args["band"] = "lower"
+        condition = f"RSI(14) <= {level}" + (", low touching the lower Bollinger band" if "band" in args else "")
+    result = _mcp_call(mcp, "scan_indicator_events", args)
+    if not result or _is_error(result):
+        return None
+    payload = _structured(result)
+    count = (payload.get("summary") or {}).get("episode_count", 0)
+    if count > label_rules.MAX_EPISODE_LINES or (count == 0 and random.random() < 0.7):
+        return None
+    question = _natural(f"scan_{kind}", ticker=ticker, start=_q_date(start), end=_q_date(end), level=level)
+    explanation, label = _scan_explanation(ticker, args, payload, condition)
+    evidence = [f"scan_indicator_events:{ticker}:{start}:{end}:{kind}{level}"]
+    messages = _opening_v4(mcp, question)
+    messages += _tool_message("scan_indicator_events", args, result)
+    messages.append(_assistant_finalize(label, explanation, evidence))
+    if _too_long(messages):
+        return None
+    return {"scenario": "indicator_scan", "messages": messages, "variant": f"{kind}-{level}-{start}",
+            "label": label, "ticker": ticker, "as_of": end, "natural": True}
+
+
+def _build_scan_compare(mcp: MCPStdioClient, ticker: str) -> dict | None:
+    """Two named months with an oversold + lower-band episode each; compare 20-day outcomes."""
+    level = random.choice([30, 30, 35])
+    probe = _mcp_call(mcp, "scan_indicator_events", {"ticker": ticker, "start": "2022-01-01",
+                                                     "end": "2026-09-30", "rsi_below": level,
+                                                     "band": "lower"})
+    if not probe or _is_error(probe):
+        return None
+    months = sorted({e["first_date"][:7] for e in _unwrap(probe) or []
+                     if e.get("forward_20d") is not None})
+    if len(months) < 2:
+        return None
+    m1, m2 = sorted(random.sample(months, 2))
+    if int(m2[:4]) * 12 + int(m2[5:]) - int(m1[:4]) * 12 - int(m1[5:]) > 14:
+        return None  # keep the scanned window (and the tool text) short
+    start, end = _month_bounds(m1)[0], _month_bounds(m2)[1]
+    args = {"ticker": ticker, "start": start, "end": end, "rsi_below": level, "band": "lower"}
+    result = _mcp_call(mcp, "scan_indicator_events", args)
+    if not result or _is_error(result):
+        return None
+    payload = _structured(result)
+    sm = payload.get("summary") or {}
+    episodes = payload.get("data") or []
+    lines = sm.get("episode_lines") or []
+    picked = []
+    for month in (m1, m2):
+        idx = next((i for i, ep in enumerate(episodes) if ep["first_date"][:7] == month), None)
+        if idx is None or idx >= len(lines) or episodes[idx].get("forward_20d") is None:
+            return None
+        picked.append((month, episodes[idx], lines[idx]))
+    if sm.get("episode_count", 0) > label_rules.MAX_EPISODE_LINES:
+        return None
+
+    def verdict(ep: dict) -> str:
+        return "successful reversal" if ep["forward_20d"] > 0 else "failed signal"
+
+    (ma, ea, la), (mb, eb, lb) = picked
+    fa, fb = _month_fields(ma), _month_fields(mb)
+    if verdict(ea) != verdict(eb):
+        good, bad = (ea, eb) if ea["forward_20d"] > 0 else (eb, ea)
+        conclusion = (f"The {good['first_date']} episode was the successful reversal (next 20 sessions "
+                      f"{label_rules._pct(good['forward_20d'])}); the {bad['first_date']} episode was the "
+                      f"failed signal (next 20 sessions {label_rules._pct(bad['forward_20d'])}), because the "
+                      f"price was lower 20 sessions after the oversold touch.")
+    else:
+        kind = "successful reversals" if ea["forward_20d"] > 0 else "failed signals"
+        conclusion = (f"Both episodes were {kind} by the 20-session rule (next 20 sessions "
+                      f"{label_rules._pct(ea['forward_20d'])} and {label_rules._pct(eb['forward_20d'])}); "
+                      f"the question's premise that one succeeded and one failed does not hold.")
+    question = _natural("scan_compare", ticker=ticker, level=level,
+                        **{k.replace("month", "month1"): v for k, v in fa.items()},
+                        **{k.replace("month", "month2"): v for k, v in fb.items()})
+    explanation = (f"scan_indicator_events for {ticker}, {start} to {end} (RSI(14) <= {level}, low "
+                   f"touching the lower Bollinger band): {fa['month_en']}: {la}. {fb['month_en']}: {lb}. "
+                   f"{conclusion} label_rule: {label_rules.INDICATOR_SCAN_RULE['rule']}. label_by_rule: "
+                   f"{sm.get('label_by_rule', 'WATCH')}. Selected: {sm.get('label_by_rule', 'WATCH')}. "
+                   f"Not a trading signal.")
+    label = sm.get("label_by_rule", "WATCH")
+    messages = _opening_v4(mcp, question)
+    messages += _tool_message("scan_indicator_events", args, result)
+    messages.append(_assistant_finalize(label, explanation,
+                                        [f"scan_indicator_events:{ticker}:{start}:{end}:rsi_below{level}:lower"]))
+    if _too_long(messages):
+        return None
+    return {"scenario": "indicator_scan", "messages": messages, "variant": f"compare-{m1}-{m2}",
+            "label": label, "ticker": ticker, "as_of": end, "natural": True}
+
+
 BUILDERS = {
     "sector_lag": build_sector_lag_example,
     "weekday": build_weekday_example,
     "reversal": build_reversal_example,
     "fundamental": build_fundamental_example,
     "analysis_unsafe": build_analysis_unsafe_example,
+    "period": build_period_example,
+    "indicator_scan": build_scan_example,
 }
 
 
@@ -628,7 +963,7 @@ def _sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--target", type=int, default=400)
+    parser.add_argument("--target", type=int, default=sum(SCENARIO_TARGETS.values()))
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--train-out", default=str(ROOT/"training/dataset/train.jsonl"))
     parser.add_argument("--eval-out", default=str(ROOT/"training/dataset/eval.jsonl"))
@@ -650,7 +985,8 @@ def main() -> None:
     try:
         for scenario, target in targets.items():
             builder = BUILDERS[scenario]
-            candidates = SCENARIO_TICKERS.get(scenario, UNIVERSE)
+            candidates = SCENARIO_TICKERS.get(scenario) or (
+                PERIOD_TICKERS if scenario in ("period", "indicator_scan") else UNIVERSE)
             attempts = 0
             while (sum(1 for e in examples if e["scenario"] == scenario) < target
                    and attempts < target * args.max_attempts_factor):
@@ -707,6 +1043,8 @@ def main() -> None:
         "train_sha256": _sha256(Path(args.train_out)), "eval_sha256": _sha256(Path(args.eval_out)),
         "tool_char_cap": TRAIN_TOOL_CHAR_CAP, "rag_top_k": RAG_TOP_K, "config": CONFIG,
         "held_out_presentation_settings": [{"tool": t, "arguments": a} for t, a in HELD_OUT],
+        "held_out_period_tickers": sorted(PERIOD_HELD_OUT_TICKERS),
+        "max_example_chars": MAX_EXAMPLE_CHARS,
         "seed": args.seed, "elapsed_seconds": round(time.time() - started, 1),
     }
     Path(args.audit).write_text(json.dumps(audit, indent=2, default=str), encoding="utf-8")

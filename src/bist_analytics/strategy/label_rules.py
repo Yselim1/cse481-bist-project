@@ -158,7 +158,8 @@ def summarize_reversal_events(events: list[dict]) -> list[dict]:
 INDICATOR_SCAN_RULE = {
     "metric": "forward_20d of each episode (close-to-close from the episode's first day)",
     "reversal_definition": ("overbought episode: forward_20d < 0; oversold episode: "
-                            "forward_20d > 0; null when 20 sessions after the episode are past end"),
+                            "forward_20d > 0. Only outcomes known at end (forward_20d_known_at_end) "
+                            "count toward the label; later outcomes are reported, not used"),
     "min_complete_episodes": 2,
     "candidate_reversal_rate": 0.6,
     "rule": ("current session still in the scanned extreme (RSI condition true on the last session) "
@@ -176,13 +177,15 @@ def summarize_indicator_scan(scan: dict, *, rsi_above: float | None = None,
                  "matching_sessions": scan["matching_sessions"],
                  "episode_first_dates": [e["first_date"] for e in episodes]}
     for h in (10, 20):
-        complete = [e for e in episodes if e.get(f"forward_{h}d") is not None]
+        complete = [e for e in episodes if e.get(f"forward_{h}d") is not None
+                    and e.get(f"forward_{h}d_known_at_end", True)]
         out[f"complete_{h}d"] = len(complete)
         out[f"reversal_rate_{h}d"] = (_r(sum(e[f"reversal_{h}d"] for e in complete) / len(complete))
                                       if complete else None)
         out[f"mean_forward_{h}d"] = (_r(sum(e[f"forward_{h}d"] for e in complete) / len(complete))
                                      if complete else None)
-    complete = [e for e in episodes if e.get("forward_20d") is not None]
+    complete = [e for e in episodes if e.get("forward_20d") is not None
+                and e.get("forward_20d_known_at_end", True)]
     if complete:
         best = max(complete, key=lambda e: e["forward_20d"])
         worst = min(complete, key=lambda e: e["forward_20d"])
@@ -202,7 +205,9 @@ def summarize_indicator_scan(scan: dict, *, rsi_above: float | None = None,
 
 PERIOD_RANK_RULE = {
     "metric": "total_return (adjusted close, first to last session in the window)",
-    "rule": "tickers ranked by total_return, highest first; descriptive only, no label",
+    "label_by_rule": "HOLD",
+    "rule": ("tickers ranked by total_return, highest first; descriptive statistics imply no "
+             "signal, so label_by_rule is HOLD"),
 }
 
 
@@ -217,6 +222,9 @@ def _pct(value) -> str:
     return "n/a" if value is None else f"{value * 100:+.2f}%"
 
 
+MAX_EPISODE_LINES = 10
+
+
 def episode_lines(episodes: list[dict], direction: str) -> list[str]:
     """One plain sentence per episode, ready to quote (percentages = fraction x 100)."""
     lines = []
@@ -227,10 +235,20 @@ def episode_lines(episodes: list[dict], direction: str) -> list[str]:
         else:
             band = (f"low touched lower band on {e['low_touched_lower_band_days']} of {e['days']} days"
                     f" (close below it on {e['close_below_lower_band_days']})")
-        outcome = {True: "reversal", False: "no reversal", None: "not yet known"}[e.get("reversal_20d")]
+        word = "down" if direction == "overbought" else "up"
+        parts = []
+        for h in (10, 20):
+            value = e.get(f"forward_{h}d")
+            if value is None:
+                parts.append(f"next {h} sessions n/a (no data yet)")
+                continue
+            verdict = f"turned {word}" if e.get(f"reversal_{h}d") else f"did not turn {word}"
+            late = "" if e.get(f"forward_{h}d_known_at_end", True) else ", after end date"
+            parts.append(f"next {h} sessions {_pct(value)} ({verdict}{late})")
         lines.append(f"{e['first_date']} to {e['last_date']}: extreme RSI {e['extreme_rsi']}, {band}; "
-                     f"next 10 sessions {_pct(e.get('forward_10d'))}, next 20 sessions "
-                     f"{_pct(e.get('forward_20d'))} -> {outcome}")
+                     + "; ".join(parts))
+    if len(lines) > MAX_EPISODE_LINES:
+        lines = lines[:MAX_EPISODE_LINES] + [f"... {len(lines) - MAX_EPISODE_LINES} more episodes in data"]
     return lines or ["no session in the window met the condition"]
 
 

@@ -1,10 +1,9 @@
 """Period statistics over an explicit [start, end] window.
 
-``period_performance`` answers "total return / maximum drawdown / peak date" questions;
-``scan_indicator_events`` answers "on which dates did RSI(14) cross X, was price outside the
-Bollinger band, and what happened in the next N sessions" questions. Both use only sessions
-inside the window: a forward return that would need a session after ``end`` is None
-(the outcome was not yet known at ``end``).
+``period_performance`` answers "total return / maximum drawdown / peak date" questions over
+the window's sessions; ``scan_indicator_events`` answers "on which dates did RSI(14) cross X,
+was price outside the Bollinger band, and what happened in the next N sessions" questions.
+Scan outcomes may use cached sessions after ``end`` and are flagged when they do.
 """
 
 from __future__ import annotations
@@ -54,20 +53,31 @@ def period_performance(frame: pd.DataFrame) -> dict:
 
 
 def scan_indicator_events(frame: pd.DataFrame, *, rsi_above: float | None = None,
-                          rsi_below: float | None = None, band: str | None = None) -> dict:
-    """Sessions with RSI > rsi_above or RSI <= rsi_below (optionally also touching a Bollinger
-    band), grouped into episodes, with forward close-to-close returns inside the window."""
+                          rsi_below: float | None = None, band: str | None = None,
+                          start=None, end=None) -> dict:
+    """Sessions in [start, end] with RSI > rsi_above or RSI <= rsi_below (optionally also
+    touching a Bollinger band), grouped into episodes.
+
+    ``frame`` may extend past ``end``: forward returns then use those later sessions, and each
+    is flagged ``forward_{h}d_known_at_end`` (False when the horizon ends after ``end``), so a
+    retrospective question gets its outcome while a label decided at ``end`` can ignore it."""
     if (rsi_above is None) == (rsi_below is None):
         raise ValueError("give exactly one of rsi_above or rsi_below")
     if band not in (None, "upper", "lower"):
         raise ValueError("band must be 'upper', 'lower' or omitted")
+    start = frame.index[0] if start is None else pd.Timestamp(start)
+    end = frame.index[-1] if end is None else pd.Timestamp(end)
+    in_window = (frame.index >= start) & (frame.index <= end)
+    if in_window.sum() < 1:
+        raise ValueError("no sessions in [start, end]")
+    end_pos = int(in_window.nonzero()[0][-1])
     direction = "overbought" if rsi_above is not None else "oversold"
     mask = frame.rsi > rsi_above if rsi_above is not None else frame.rsi <= rsi_below
     if band == "upper":
         mask &= frame.high >= frame.bb_upper
     elif band == "lower":
         mask &= frame.low <= frame.bb_lower
-    mask = mask.fillna(False)
+    mask = mask.fillna(False) & in_window
     close = frame.close
     positions = [i for i, hit in enumerate(mask.to_numpy()) if hit]
 
@@ -97,25 +107,27 @@ def scan_indicator_events(frame: pd.DataFrame, *, rsi_above: float | None = None
             episode["close_below_lower_band_days"] = int((rows.close < rows.bb_lower).sum())
             episode["low_touched_lower_band_days"] = int((rows.low <= rows.bb_lower).sum())
         for h in FORWARD_HORIZONS:
-            end = first + h
-            if end < len(frame):
-                ret = close.iloc[end] / start_close - 1
-                path = close.iloc[first + 1:end + 1] / start_close - 1
+            stop = first + h
+            if stop < len(frame):
+                ret = close.iloc[stop] / start_close - 1
                 episode[f"forward_{h}d"] = _r(ret)
                 if h == FORWARD_HORIZONS[-1]:
+                    path = close.iloc[first + 1:stop + 1] / start_close - 1
                     episode[f"max_gain_{h}d"] = _r(path.max())
                     episode[f"max_loss_{h}d"] = _r(path.min())
                 reverted = ret < 0 if direction == "overbought" else ret > 0
                 episode[f"reversal_{h}d"] = bool(reverted)
+                episode[f"forward_{h}d_known_at_end"] = stop <= end_pos
             else:
                 episode[f"forward_{h}d"] = None
                 episode[f"reversal_{h}d"] = None
+                episode[f"forward_{h}d_known_at_end"] = False
         episodes.append(episode)
 
-    last = frame.iloc[-1]
+    last = frame.iloc[end_pos]
     return {"direction": direction, "episodes": episodes,
             "matching_sessions": len(positions),
-            "last_session": {"date": _d(frame.index[-1]), "close": _r(last.close),
+            "last_session": {"date": _d(frame.index[end_pos]), "close": _r(last.close),
                              "rsi": _r(last.rsi, 1), "bb_upper": _r(last.bb_upper),
                              "bb_lower": _r(last.bb_lower),
                              "supertrend_direction": _r(last.get("supertrend_direction"), 0)}}

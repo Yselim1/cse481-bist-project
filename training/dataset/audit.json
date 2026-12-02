@@ -1,44 +1,50 @@
 {
-  "dataset_version": 3,
-  "target": 400,
+  "dataset_version": 4,
+  "target": 520,
   "scenarios_target": {
     "sector_lag": 100,
     "weekday": 60,
     "reversal": 100,
     "fundamental": 50,
-    "analysis_unsafe": 90
+    "analysis_unsafe": 90,
+    "period": 50,
+    "indicator_scan": 70
   },
   "scenarios_built": {
     "sector_lag": 100,
     "weekday": 60,
     "reversal": 100,
     "fundamental": 50,
-    "analysis_unsafe": 90
+    "analysis_unsafe": 90,
+    "period": 50,
+    "indicator_scan": 70
   },
   "labels": {
     "ANALYSIS_UNSAFE": 45,
     "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 13,
-    "HOLD": 58,
+    "HOLD": 98,
     "INVESTIGATE": 70,
     "POTENTIAL_CATCH_UP_CANDIDATE": 26,
     "REJECT_SIGNAL": 5,
-    "TECHNICAL_REVERSAL_CANDIDATE": 92,
-    "WATCH": 91
+    "TECHNICAL_REVERSAL_CANDIDATE": 93,
+    "WATCH": 170
   },
-  "natural_share": 0.465,
+  "natural_share": 0.588,
   "rejections": {
     "sector_lag": 9,
     "weekday": 22,
     "reversal": 6,
     "fundamental": 38,
-    "analysis_unsafe": 19
+    "analysis_unsafe": 19,
+    "period": 10,
+    "indicator_scan": 40
   },
   "ungrounded_rejections": [],
   "grounding_check": "every final-answer figure traced to tool output (bist_analytics.harness.grounding)",
-  "train_count": 320,
-  "eval_count": 80,
-  "train_sha256": "7ffdd4e9d96621e7505c27d51a9f70118a5dad796292ddf95e0b0d0f5e423e75",
-  "eval_sha256": "506699466aa2ab6092e98ce3a39f54ae05ad8dbbb00b65668ba9715bbf261c48",
+  "train_count": 416,
+  "eval_count": 104,
+  "train_sha256": "9fb3a0ca5ddb23090faa0816e7edde15ab7b2da3cb4a32694a7f0b1f9fcf01de",
+  "eval_sha256": "b421c78f256a5d623d93807c18a83f022a63f4f8f8e15289d08cca8e4522fe15",
   "tool_char_cap": 4500,
   "rag_top_k": 3,
   "config": "config/universe_live.yaml",
@@ -80,6 +86,12 @@
       }
     }
   ],
+  "held_out_period_tickers": [
+    "KRDMD.IS",
+    "PGSUS.IS",
+    "TUPRS.IS"
+  ],
+  "max_example_chars": 10500,
   "seed": 17,
-  "elapsed_seconds": 30.0
+  "elapsed_seconds": 58.8
 }

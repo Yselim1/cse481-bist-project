@@ -1,0 +1,551 @@
+{
+  "schema_version": "bist-execution-trace/1",
+  "run_id": "59849499-3d47-4617-a202-73b31481ea52",
+  "scenario_id": "I6",
+  "started_at": "2026-12-02T09:29:53.542+00:00",
+  "finished_at": "2026-12-02T09:30:25.013+00:00",
+  "wall_time_s": 31.471,
+  "model": {
+    "name": "bist-qwen-v3",
+    "endpoint": "http://localhost:11434/v1",
+    "ollama_version": "0.40.16",
+    "digest": "2ea69e9a076b8b5b83109ffe51879c523f34d16d4cce05d7aa4a531699c42814",
+    "size_bytes": 1929903359,
+    "modified_at": "2026-12-02T12:26:52.6681245+03:00",
+    "family": "qwen2",
+    "parameter_size": "3.1B",
+    "quantization_level": "Q4_K_M",
+    "format": "gguf",
+    "modelfile_parameters": "num_ctx                        16384\ntemperature                    0\ntop_p                          0.9",
+    "modelfile_sha256": "a626518b0fdb0507075484ff48b4df77400f5f61ffbb092123d46cc54c042c39",
+    "base_model": {
+      "name": "Qwen2.5-3B-Instruct",
+      "version": "Qwen2.5, 3B parameters, instruct",
+      "huggingface_repo": "Qwen/Qwen2.5-3B-Instruct",
+      "huggingface_revision": "aa8e72537993ba99e69dfaafa59ed015b17504d1",
+      "training_checkpoint": "unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
+      "training_checkpoint_revision": "2672b588848527e456d320c11926c794539f47d5",
+      "download_source": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct",
+      "ollama_base_tag": "qwen2.5:3b-instruct",
+      "license": "Qwen Research License (qwen2.5-3b-instruct)"
+    },
+    "adapter_sha256": "ad3716e908060dc87c3095d5a20ac9811f557cf293ead4f80a2497d143908e53"
+  },
+  "sampling": {
+    "temperature": 0.0,
+    "seed": 17,
+    "max_tokens": 1536,
+    "top_p": "0.9",
+    "num_ctx": "16384",
+    "endpoint": "http://localhost:11434/v1/chat/completions"
+  },
+  "harness": {
+    "script": "scripts/local_agent.py",
+    "config_file": "config/universe_live.yaml",
+    "max_turns": 10,
+    "force_answer_after": 10,
+    "tool_result_char_cap": 4500,
+    "tool_protocol": "training_format (no schemas sent; <tool_call> text parsed, as in the fine-tuning data)",
+    "tools_offered": [
+      "project_status",
+      "get_context_events",
+      "get_stock_history",
+      "calculate_indicators",
+      "find_support_resistance",
+      "get_fundamental_metrics",
+      "calculate_scores",
+      "run_backtest",
+      "generate_signal",
+      "generate_report",
+      "get_index_history",
+      "detect_reversal_events",
+      "rank_sector_relative_strength",
+      "test_weekday_pattern",
+      "calculate_fundamental_change",
+      "get_macro_context",
+      "get_news_events",
+      "get_speech_features",
+      "check_data_quality",
+      "build_evidence_bundle",
+      "search_knowledge_base",
+      "get_period_performance",
+      "scan_indicator_events"
+    ],
+    "git": {
+      "commit": "a16389ad1e8210becf77bcb430c12a24081b5a63",
+      "dirty": true
+    },
+    "python": "3.12.14"
+  },
+  "system_prompt": "You are an academic BIST financial-analysis agent. For every claim, call a tool first: you must never invent numbers. Allowed labels are the 8 educational labels (HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE). When evidence is insufficient, choose INVESTIGATE or ANALYSIS_UNSAFE. Cite tool names in your reasoning. Do not give investment advice. Numeric values must come from committed_evidence entries.\n\nTool guide (pick what the question needs; pass the question's ticker and dates):\n- sector leaders/laggards, catch-up: rank_sector_relative_strength (as_of, lookback)\n- day-of-week effects: test_weekday_pattern (ticker, start, end)\n- reversal / turning-point events: detect_reversal_events (ticker, as_of, lookback<=252)\n- total return, maximum drawdown, peak/trough dates, rise from a low, ranking several tickers over a date range: get_period_performance (tickers [list], start, end)\n- dates when RSI went above/below a level, Bollinger band touches, what happened in the next 10/20 sessions: scan_indicator_events (ticker, start, end, rsi_above or rsi_below, band 'upper'/'lower' optional). 'RSI above X' -> rsi_above=X (band='upper'); 'RSI fell to/below X' -> rsi_below=X (band='lower'). Dates are YYYY-MM-DD, start < end; a month named in the question (e.g. March) means its first to its last day; quote the episode_lines / answer_lines the tool returns\n- fundamentals and their change: get_fundamental_metrics, calculate_fundamental_change; price reaction: get_stock_history, get_news_events\n- technical state and scores: calculate_indicators, calculate_scores, generate_signal\n- dates beyond the data, unknown tickers, missing data: check_data_quality (ticker, as_of); gate_status HARD_BLOCK means the label must be ANALYSIS_UNSAFE\n- methodology, definitions, disclosures: search_knowledge_base\nApply the label_rule returned by the tool. When the tool returns a summary, sector_summary or best_family block, take the laggard/leader, highest/lowest and best values from it and use its *label_by_rule field as the label; do not re-derive them from the rows. If a tool returns an error or available=false, say the data is unavailable; never estimate it. Copy numbers exactly as the tools return them (you may round, or convert fractions to percentages).",
+  "user_prompt": "KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.",
+  "user_message_sent": "KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.\n\nReference context retrieved by search_knowledge_base (cite doc_id when you use it; numbers must still come from tool results):\n- [doc:data_sources:05] DATA_SOURCES: Market data (undated): Selection-date BIST100 membership was verified in the [Fintables XU100 constituent table](https://fintables.com/endeksler/XU100), which contains THYAO, on 15 September 2026. `data/raw/fintables/membership.json` records this observation; it does not establish membership throughout the historical test...\n- [doc:decisions:01] DECISIONS: Implementation decisions (undated): Items 1-15 were recorded before the first strategy-return comparison on 15 September 2026. Items 16-20 below record the subsequent original-source correction and supersede the initial source choices in items 4-7; the initial decisions are retained as history. 1. The user selected Turkish Airlines (T...\n- [doc:decisions:02] DECISIONS: Original-source completion (after the earlier USD study) (undated): 16. The user downloaded four original Fintables financial attachments for FY2021-2024. Current and comparative columns supply 136 observations for FY2020-2024. All 16 relevant statement pages were visually reviewed and 40 statement identities reconcile exactly. Receipt hashes, page references and ac...",
+  "retrieval": {
+    "tool": "search_knowledge_base",
+    "arguments": {
+      "query": "KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.",
+      "top_k": 3
+    },
+    "step_index": 0,
+    "injected": true,
+    "injected_text": "Reference context retrieved by search_knowledge_base (cite doc_id when you use it; numbers must still come from tool results):\n- [doc:data_sources:05] DATA_SOURCES: Market data (undated): Selection-date BIST100 membership was verified in the [Fintables XU100 constituent table](https://fintables.com/endeksler/XU100), which contains THYAO, on 15 September 2026. `data/raw/fintables/membership.json` records this observation; it does not establish membership throughout the historical test...\n- [doc:decisions:01] DECISIONS: Implementation decisions (undated): Items 1-15 were recorded before the first strategy-return comparison on 15 September 2026. Items 16-20 below record the subsequent original-source correction and supersede the initial source choices in items 4-7; the initial decisions are retained as history. 1. The user selected Turkish Airlines (T...\n- [doc:decisions:02] DECISIONS: Original-source completion (after the earlier USD study) (undated): 16. The user downloaded four original Fintables financial attachments for FY2021-2024. Current and comparative columns supply 136 observations for FY2020-2024. All 16 relevant statement pages were visually reviewed and 40 statement identities reconcile exactly. Receipt hashes, page references and ac..."
+  },
+  "steps": [
+    {
+      "index": 0,
+      "turn": -1,
+      "type": "tool_call",
+      "actor": "harness",
+      "tool": "search_knowledge_base",
+      "arguments": {
+        "query": "KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.",
+        "top_k": 3
+      },
+      "date_range": null,
+      "started_at": "2026-12-02T09:30:01.805+00:00",
+      "finished_at": "2026-12-02T09:30:08.797+00:00",
+      "duration_s": 6.992,
+      "result": {
+        "content": [
+          {
+            "text": "{\n  \"ticker\": null,\n  \"primary_ticker\": \"THYAO.IS\",\n  \"as_of\": null,\n  \"data\": {\n    \"query\": \"KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.\",\n    \"hits\": [\n      {\n        \"doc_id\": \"doc:data_sources:05\",\n        \"score\": 8.1004,\n        \"title\": \"DATA_SOURCES: Market data\",\n        \"text\": \"Selection-date BIST100 membership was verified in the [Fintables XU100 constituent table](https://fintables.com/endeksler/XU100), which contains THYAO, on 15 September 2026. `data/raw/fintables/membership.json` records this observation; it does not establish membership throughout the historical test window. Yahoo via `yfinance.download`, daily interval, explicit `auto_adjust=False`, actions enabled and repair disabled. Requests, retrieval timestamps, installed provider version and file hashes are in adjacent `.metadata.json` files under `data/raw/market`. - `THYAO.IS`: Turkish Airlines equity, TRY prices, volume and actions. - `XU100.IS`: BIST 100 **price index**, not a total-return index or a tradeable asset. - `TRY=X`: USD/TRY, TRY per USD. Exact-date positive close only is used for the secondary USD market cap and the earlier USD study. Primary TRY valuation does not require FX. Inconsistent provider FX OHLC ranges are counted; the unused bars are retained for audit. The current cached request window is 2021-01-01 to exclusive 2026-09-26. The primary evaluation ends on the last available stock session, 25 September 2026; the annual baseline still slices its fixed 2023–2025 window. Stock/index calendar differences are preserved in each run's quality report. No missing market price is fabricated. Raw files are for the user's academic project. Review provider/instructor redistribution rules before publishing datasets publicly. No public upload is performed by the pipeline.\",\n        \"source_type\": \"data_provenance\",\n        \"source\": \"docs/DATA_SOURCES.md\",\n        \"published_at\": null,\n        \"tickers\": []\n      },\n      {\n        \"doc_id\": \"doc:decisions:01\",\n        \"score\": 7.3445,\n        \"title\": \"DECISIONS: Implementation decisions\",\n        \"text\": \"Items 1-15 were recorded before the first strategy-return comparison on 15 September 2026. Items 16-20 below record the subsequent original-source correction and supersede the initial source choices in items 4-7; the initial decisions are retained as history. 1. The user selected Turkish Airlines (THYAO.IS). Historical fundamental values remain exclusively from Fintables. Yahoo supplies stock, index and FX prices. No issuer financial values substitute for Fintables. 2. Deliver the working implementation now; milestone names describe dependencies, not eight calendar weeks. Presentation rehearsal follows implementation at the user's request. 3. Market warm-up begins 2021-01-01. Evaluation is 2023-01-01 through 2025-12-31. Report 2023 development, 2024 validation and 2025 holdout separately, each starting flat with equal capital. No parameter selection on holdout returns. 4. Initial source collection uses six annual Fintables snapshots (2020–2025). This intentionally tests an annual fundamental filter, with a 460-day age limit measured from modeled availability. It does not simulate quarterly updating. Flow and balance values retain their different period meanings. Current 2026 reports do not enter the 2023–2025 backtest. 5. Fintables USD display values are currency-converted series, not necessarily the issuer's original functional-USD statements. Comparisons use a consistent display convention; currency translation and revisions remain limitations. Valuation uses USD earnings/equity and historical USD market capitalization, so it may differ from Fintables' conventional TRY ratios. 6. The captured historical tables are today's vintages. They are all marked unverified. `retrospective` mode is an explicitly labeled exploratory reconstruction. `verified_only` mode excludes them. Neither date lagging nor passing causal-code tests proves that these current table versions existed historically. The primary original-vintage acceptance gate in the initial plan remains unmet; retrospective results must not be called a validated point-in-time strategy. 7. Verified release dates currently exist for 2023 (3 April 2024) and 2025 (4 March 2026). Other releases are explicitly assumed at 30 June of the following year, not represented as actual dates. This conservative modeling delay is a sensitivity/limitation, not proof of original availability. Improving dated Fintables provenance remains a data upgrade. 8. FAVÖK follows Fintables' published definition: gross profit plus signed general/admin and selling/distribution expenses plus depreciation; no separate R&D row is displayed. Net debt subtracts cash and current/noncurrent financial investments from both financial-debt rows. Separate airline lease cash outflows remain in the source excerpt for discussion; EBITDA is not EBITDAR. 9. Use a 4x net-debt/EBITDA score threshold as a declared airline case-study assumption because aircraft leasing makes debt substantial. It is not an industry-validated cutoff. Include a 2x variant. Growth >15%, profit growth >15%, ROE >20%, and positive P/E no higher than its prior median are the other four points. Negative comparison earnings produce an unavailable growth score rather than a misleading percentage. 10. Technical weight .60; F score at least 3/5 and combined score at least .70. The technical score includes trend, RSI, MACD, volume and proximity to causally confirmed zones. Entry requires trend and support proximity. Stop is a close-triggered 8% exit submitted for next open, not a guaranteed intraday stop. Maximum holding 40 sessions. Commission 10 bps and slippage 5 bps each side. Cash earns zero; Sharpe uses zero risk-free return, unsuitable as an inflation-adjusted performance claim. 11. Adjusted OHLC represents fractional synthetic total-return units. Preserve original prices, dividends and split fields. Do not add dividends again. This is an academic execution approximation, not an executable order simulation in whole BIST lots. Final positions are marked, not forcibly liquidated. 12. Yahoo stock and index calendars differ. Keep actual stock sessions for decisions/execution. Benchmark gaps remain missing; benchmark risk metrics use available index observations and disclose session counts. Endpoint return comparison uses the same first/last evaluation dates. Do not forward-fill an index or remove stock executions to conceal gaps. 13. Predeclare sensitivity: zero costs, 20 bps commission, combined entry .65 and .75, and debt threshold 2x. Run 2023–2024 variants without selecting a winner. Freeze the baseline throughout 2025. 14. MCP tools operate on local cached evidence, restrict symbols/dates and perform no trading. An actual authenticated Codex CLI host is the intended agent demonstrator. Mock/protocol tests alone do not satisfy the real-agent requirement. 15. No ML extension until core deliverables are verified. Team details, deadline and instructor amendments are unknown and are not invented.\",\n        \"source_type\": \"methodology\",\n        \"source\": \"docs/DECISIONS.md\",\n        \"published_at\": null,\n        \"tickers\": []\n      },\n      {\n        \"doc_id\": \"doc:decisions:02\",\n        \"score\": 6.3074,\n        \"title\": \"DECISIONS: Original-source completion (after the earlier USD study)\",\n        \"text\": \"16. The user downloaded four original Fintables financial attachments for FY2021-2024. Current and comparative columns supply 136 observations for FY2020-2024. All 16 relevant statement pages were visually reviewed and 40 statement identities reconcile exactly. Receipt hashes, page references and actual publication metadata are recorded in `docs/ORIGINALS_AUDIT.md`. 17. Primary financial currency is changed to **original TRY presentation**. Annual conversion cannot exactly reconstruct functional-USD flows because the report uses monthly average rates. No approximate conversion is mislabeled as original USD. TRY growth, ROE and ROA remain nominal and translation-sensitive. Prices and valuation denominators now use the same TRY basis; FX is optional for a secondary USD market-cap column. 18. Original reports are released on 2022-03-01, 2023-03-01, 2024-04-03 and 2025-02-28. Every column becomes usable at the first stock-session close strictly after its containing report's release. FY2020 comparatives are dated in March 2022. Four changes to selected comparative metrics enter only after publication, never as historical overwrites. 19. `config/project.yaml` selects the verified original TRY dataset. `config/retrospective.yaml` and the old processed USD file preserve the earlier study. Old reports, verification and actual host traces were copied to `outputs/archive_pre_originals/` before refreshing final evidence. The source correction happened after earlier USD performance was seen; this is disclosed, not presented as a pristine blind test or a controlled currency experiment. No strategy parameter was optimized or changed to preserve a target profit. 20. The original annual-source gate is complete. This does not claim a complete quarterly disclosure archive, historical universe membership verification, future profitability or real-world order execution. The agreed scope remains one user-selected stock and annual refresh. Presentation/slides/rehearsal remain deferred; names, final deadline and classroom duration are administrative follow-ups.\",\n        \"source_type\": \"methodology\",\n        \"source\": \"docs/DECISIONS.md\",\n        \"published_at\": null,\n        \"tickers\": []\n      }\n    ]\n  },\n  \"price_currency\": \"TRY\",\n  \"fundamental_currency\": \"TRY\",\n  \"vintage_policy\": \"verified_only\",\n  \"fundamental_dataset\": \"data/processed/fintables_tms29_observations.csv\",\n  \"warnings\": [\n    \"Single user-selected stock; selection/survivorship bias; no market-wide inference.\",\n    \"Nominal TRY returns, zero cash yield and zero-risk-free Sharpe.\",\n    \"Adjusted synthetic units; whole-lot execution and taxes not modeled.\",\n    \"BIST100 price-index basis differs from adjusted stock return basis.\",\n    \"Primary analysis uses one internally consistent post-TMS 29 basis; pre-2025 trading results are outside its evaluation window.\",\n    \"2026 is partial through the last cached session before the exclusive evaluation end.\",\n    \"KAP context is evidence for interpretation and does not alter any strategy score or order.\"\n  ],\n  \"source_document\": \"docs/DATA_SOURCES.md\",\n  \"execution_assumptions\": {\n    \"commission_bps_per_side\": 10.0,\n    \"slippage_bps_per_side\": 5.0,\n    \"initial_capital_try\": 100000.0,\n    \"signal_timing\": \"close decision, next stock-session open execution\"\n  }\n}",
+            "type": "text"
+          }
+        ],
+        "isError": false,
+        "structuredContent": {
+          "ticker": null,
+          "primary_ticker": "THYAO.IS",
+          "as_of": null,
+          "data": {
+            "query": "KRDMD, PGSUS ve TUPRS'un 01.01.2024 – 10.09.2026 dönemindeki toplam getirilerini hesapla ve en iyiden en kötüye sırala.",
+            "hits": [
+              {
+                "doc_id": "doc:data_sources:05",
+                "score": 8.1004,
+                "title": "DATA_SOURCES: Market data",
+                "text": "Selection-date BIST100 membership was verified in the [Fintables XU100 constituent table](https://fintables.com/endeksler/XU100), which contains THYAO, on 15 September 2026. `data/raw/fintables/membership.json` records this observation; it does not establish membership throughout the historical test window. Yahoo via `yfinance.download`, daily interval, explicit `auto_adjust=False`, actions enabled and repair disabled. Requests, retrieval timestamps, installed provider version and file hashes are in adjacent `.metadata.json` files under `data/raw/market`. - `THYAO.IS`: Turkish Airlines equity, TRY prices, volume and actions. - `XU100.IS`: BIST 100 **price index**, not a total-return index or a tradeable asset. - `TRY=X`: USD/TRY, TRY per USD. Exact-date positive close only is used for the secondary USD market cap and the earlier USD study. Primary TRY valuation does not require FX. Inconsistent provider FX OHLC ranges are counted; the unused bars are retained for audit. The current cached request window is 2021-01-01 to exclusive 2026-09-26. The primary evaluation ends on the last available stock session, 25 September 2026; the annual baseline still slices its fixed 2023–2025 window. Stock/index calendar differences are preserved in each run's quality report. No missing market price is fabricated. Raw files are for the user's academic project. Review provider/instructor redistribution rules before publishing datasets publicly. No public upload is performed by the pipeline.",
+                "source_type": "data_provenance",
+                "source": "docs/DATA_SOURCES.md",
+                "published_at": null,
+                "tickers": []
+              },
+              {
+                "doc_id": "doc:decisions:01",
+                "score": 7.3445,
+                "title": "DECISIONS: Implementation decisions",
+                "text": "Items 1-15 were recorded before the first strategy-return comparison on 15 September 2026. Items 16-20 below record the subsequent original-source correction and supersede the initial source choices in items 4-7; the initial decisions are retained as history. 1. The user selected Turkish Airlines (THYAO.IS). Historical fundamental values remain exclusively from Fintables. Yahoo supplies stock, index and FX prices. No issuer financial values substitute for Fintables. 2. Deliver the working implementation now; milestone names describe dependencies, not eight calendar weeks. Presentation rehearsal follows implementation at the user's request. 3. Market warm-up begins 2021-01-01. Evaluation is 2023-01-01 through 2025-12-31. Report 2023 development, 2024 validation and 2025 holdout separately, each starting flat with equal capital. No parameter selection on holdout returns. 4. Initial source collection uses six annual Fintables snapshots (2020–2025). This intentionally tests an annual fundamental filter, with a 460-day age limit measured from modeled availability. It does not simulate quarterly updating. Flow and balance values retain their different period meanings. Current 2026 reports do not enter the 2023–2025 backtest. 5. Fintables USD display values are currency-converted series, not necessarily the issuer's original functional-USD statements. Comparisons use a consistent display convention; currency translation and revisions remain limitations. Valuation uses USD earnings/equity and historical USD market capitalization, so it may differ from Fintables' conventional TRY ratios. 6. The captured historical tables are today's vintages. They are all marked unverified. `retrospective` mode is an explicitly labeled exploratory reconstruction. `verified_only` mode excludes them. Neither date lagging nor passing causal-code tests proves that these current table versions existed historically. The primary original-vintage acceptance gate in the initial plan remains unmet; retrospective results must not be called a validated point-in-time strategy. 7. Verified release dates currently exist for 2023 (3 April 2024) and 2025 (4 March 2026). Other releases are explicitly assumed at 30 June of the following year, not represented as actual dates. This conservative modeling delay is a sensitivity/limitation, not proof of original availability. Improving dated Fintables provenance remains a data upgrade. 8. FAVÖK follows Fintables' published definition: gross profit plus signed general/admin and selling/distribution expenses plus depreciation; no separate R&D row is displayed. Net debt subtracts cash and current/noncurrent financial investments from both financial-debt rows. Separate airline lease cash outflows remain in the source excerpt for discussion; EBITDA is not EBITDAR. 9. Use a 4x net-debt/EBITDA score threshold as a declared airline case-study assumption because aircraft leasing makes debt substantial. It is not an industry-validated cutoff. Include a 2x variant. Growth >15%, profit growth >15%, ROE >20%, and positive P/E no higher than its prior median are the other four points. Negative comparison earnings produce an unavailable growth score rather than a misleading percentage. 10. Technical weight .60; F score at least 3/5 and combined score at least .70. The technical score includes trend, RSI, MACD, volume and proximity to causally confirmed zones. Entry requires trend and support proximity. Stop is a close-triggered 8% exit submitted for next open, not a guaranteed intraday stop. Maximum holding 40 sessions. Commission 10 bps and slippage 5 bps each side. Cash earns zero; Sharpe uses zero risk-free return, unsuitable as an inflation-adjusted performance claim. 11. Adjusted OHLC represents fractional synthetic total-return units. Preserve original prices, dividends and split fields. Do not add dividends again. This is an academic execution approximation, not an executable order simulation in whole BIST lots. Final positions are marked, not forcibly liquidated. 12. Yahoo stock and index calendars differ. Keep actual stock sessions for decisions/execution. Benchmark gaps remain missing; benchmark risk metrics use available index observations and disclose session counts. Endpoint return comparison uses the same first/last evaluation dates. Do not forward-fill an index or remove stock executions to conceal gaps. 13. Predeclare sensitivity: zero costs, 20 bps commission, combined entry .65 and .75, and debt threshold 2x. Run 2023–2024 variants without selecting a winner. Freeze the baseline throughout 2025. 14. MCP tools operate on local cached evidence, restrict symbols/dates and perform no trading. An actual authenticated Codex CLI host is the intended agent demonstrator. Mock/protocol tests alone do not satisfy the real-agent requirement. 15. No ML extension until core deliverables are verified. Team details, deadline and instructor amendments are unknown and are not invented.",
+                "source_type": "methodology",
+                "source": "docs/DECISIONS.md",
+                "published_at": null,
+                "tickers": []
+              },
+              {
+                "doc_id": "doc:decisions:02",
+                "score": 6.3074,
+                "title": "DECISIONS: Original-source completion (after the earlier USD study)",
+                "text": "16. The user downloaded four original Fintables financial attachments for FY2021-2024. Current and comparative columns supply 136 observations for FY2020-2024. All 16 relevant statement pages were visually reviewed and 40 statement identities reconcile exactly. Receipt hashes, page references and actual publication metadata are recorded in `docs/ORIGINALS_AUDIT.md`. 17. Primary financial currency is changed to **original TRY presentation**. Annual conversion cannot exactly reconstruct functional-USD flows because the report uses monthly average rates. No approximate conversion is mislabeled as original USD. TRY growth, ROE and ROA remain nominal and translation-sensitive. Prices and valuation denominators now use the same TRY basis; FX is optional for a secondary USD market-cap column. 18. Original reports are released on 2022-03-01, 2023-03-01, 2024-04-03 and 2025-02-28. Every column becomes usable at the first stock-session close strictly after its containing report's release. FY2020 comparatives are dated in March 2022. Four changes to selected comparative metrics enter only after publication, never as historical overwrites. 19. `config/project.yaml` selects the verified original TRY dataset. `config/retrospective.yaml` and the old processed USD file preserve the earlier study. Old reports, verification and actual host traces were copied to `outputs/archive_pre_originals/` before refreshing final evidence. The source correction happened after earlier USD performance was seen; this is disclosed, not presented as a pristine blind test or a controlled currency experiment. No strategy parameter was optimized or changed to preserve a target profit. 20. The original annual-source gate is complete. This does not claim a complete quarterly disclosure archive, historical universe membership verification, future profitability or real-world order execution. The agreed scope remains one user-selected stock and annual refresh. Presentation/slides/rehearsal remain deferred; names, final deadline and classroom duration are administrative follow-ups.",
+                "source_type": "methodology",
+                "source": "docs/DECISIONS.md",
+                "published_at": null,
+                "tickers": []
+              }
+            ]
+          },
+          "price_currency": "TRY",
+          "fundamental_currency": "TRY",
+          "vintage_policy": "verified_only",
+          "fundamental_dataset": "data/processed/fintables_tms29_observations.csv",
+          "warnings": [
+            "Single user-selected stock; selection/survivorship bias; no market-wide inference.",
+            "Nominal TRY returns, zero cash yield and zero-risk-free Sharpe.",
+            "Adjusted synthetic units; whole-lot execution and taxes not modeled.",
+            "BIST100 price-index basis differs from adjusted stock return basis.",
+            "Primary analysis uses one internally consistent post-TMS 29 basis; pre-2025 trading results are outside its evaluation window.",
+            "2026 is partial through the last cached session before the exclusive evaluation end.",
+            "KAP context is evidence for interpretation and does not alter any strategy score or order."
+          ],
+          "source_document": "docs/DATA_SOURCES.md",
+          "execution_assumptions": {
+            "commission_bps_per_side": 10.0,
+            "slippage_bps_per_side": 5.0,
+            "initial_capital_try": 100000.0,
+            "signal_timing": "close decision, next stock-session open execution"
+          }
+        }
+      },
+      "result_sha256": "7b08f8862c0b37d7afb5b933d09b54f4b38552a7bd3dc17e52128ab15ddc98ae",
+      "truncated_for_model": false
+    },
+    {
+      "index": 1,
+      "turn": 0,
+      "type": "assistant",
+      "started_at": "2026-12-02T09:30:08.797+00:00",
+      "finished_at": "2026-12-02T09:30:12.911+00:00",
+      "duration_s": 4.113,
+      "content": "<tool_call>\n{\"name\": \"get_period_performance\", \"arguments\": {\"tickers\": [\"KRDMD\", \"PGSUS\", \"TUPRS\"], \"start\": \"2024-01-01\", \"end\": \"2026-09-10\"}}\n</tool_call>",
+      "tool_calls": [
+        {
+          "name": "get_period_performance",
+          "arguments": "{\"tickers\": [\"KRDMD\", \"PGSUS\", \"TUPRS\"], \"start\": \"2024-01-01\", \"end\": \"2026-09-10\"}"
+        }
+      ],
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 965,
+        "prompt_tokens_details": {
+          "cached_tokens": 582
+        },
+        "completion_tokens": 64,
+        "total_tokens": 1029
+      },
+      "system_fingerprint": "fp_ollama"
+    },
+    {
+      "index": 2,
+      "turn": 0,
+      "type": "tool_call",
+      "actor": "model",
+      "tool": "get_period_performance",
+      "arguments": {
+        "tickers": [
+          "KRDMD",
+          "PGSUS",
+          "TUPRS"
+        ],
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "started_at": "2026-12-02T09:30:12.911+00:00",
+      "finished_at": "2026-12-02T09:30:13.263+00:00",
+      "duration_s": 0.353,
+      "result": {
+        "content": [
+          {
+            "text": "{\n  \"ticker\": null,\n  \"primary_ticker\": \"THYAO.IS\",\n  \"as_of\": \"2026-09-10\",\n  \"window\": {\n    \"start\": \"2024-01-01\",\n    \"end_inclusive\": \"2026-09-10\"\n  },\n  \"label_rule\": {\n    \"metric\": \"total_return (adjusted close, first to last session in the window)\",\n    \"label_by_rule\": \"HOLD\",\n    \"rule\": \"tickers ranked by total_return, highest first; descriptive statistics imply no signal, so label_by_rule is HOLD\"\n  },\n  \"ranking\": [\n    {\n      \"rank\": 1,\n      \"ticker\": \"TUPRS.IS\",\n      \"total_return\": 1.8941,\n      \"max_drawdown\": -0.4235\n    },\n    {\n      \"rank\": 2,\n      \"ticker\": \"KRDMD.IS\",\n      \"total_return\": 0.8452,\n      \"max_drawdown\": -0.3579\n    },\n    {\n      \"rank\": 3,\n      \"ticker\": \"PGSUS.IS\",\n      \"total_return\": 0.1191,\n      \"max_drawdown\": -0.4801\n    }\n  ],\n  \"answer_lines\": [\n    \"1. TUPRS.IS: total return +189.41% (2024-01-02 close 144.0 -> 2026-09-10 close 416.75); max drawdown -42.35% from peak 2024-05-02 to trough 2025-05-07; highest close 416.75 on 2026-09-10; lowest close 117.6 on 2025-05-07, rise from it to end +254.38%\",\n    \"2. KRDMD.IS: total return +84.52% (2024-01-02 close 25.2 -> 2026-09-10 close 46.5); max drawdown -35.79% from peak 2025-03-18 to trough 2025-06-19; highest close 47.48 on 2026-09-09; lowest close 21.08 on 2024-04-03, rise from it to end +120.59%\",\n    \"3. PGSUS.IS: total return +11.91% (2024-01-02 close 136.9793 -> 2026-09-10 close 153.3); max drawdown -48.01% from peak 2025-03-14 to trough 2026-08-31; highest close 282.75 on 2025-03-14; lowest close 132.8873 on 2024-01-03, rise from it to end +15.36%\"\n  ],\n  \"data\": [\n    {\n      \"ticker\": \"KRDMD.IS\",\n      \"first_session\": \"2024-01-02\",\n      \"last_session\": \"2026-09-10\",\n      \"sessions\": 672,\n      \"start_close\": 25.2,\n      \"end_close\": 46.5,\n      \"total_return\": 0.8452,\n      \"max_drawdown\": -0.3579,\n      \"max_drawdown_peak_date\": \"2025-03-18\",\n      \"max_drawdown_peak_close\": 33.86,\n      \"max_drawdown_trough_date\": \"2025-06-19\",\n      \"max_drawdown_trough_close\": 21.74,\n      \"highest_close_date\": \"2026-09-09\",\n      \"highest_close\": 47.48,\n      \"lowest_close_date\": \"2024-04-03\",\n      \"lowest_close\": 21.08,\n      \"return_from_lowest_close_to_end\": 1.2059,\n      \"highest_close_after_lowest\": 47.48\n    },\n    {\n      \"ticker\": \"PGSUS.IS\",\n      \"first_session\": \"2024-01-02\",\n      \"last_session\": \"2026-09-10\",\n      \"sessions\": 673,\n      \"start_close\": 136.9793,\n      \"end_close\": 153.3,\n      \"total_return\": 0.1191,\n      \"max_drawdown\": -0.4801,\n      \"max_drawdown_peak_date\": \"2025-03-14\",\n      \"max_drawdown_peak_close\": 282.75,\n      \"max_drawdown_trough_date\": \"2026-08-31\",\n      \"max_drawdown_trough_close\": 147.0,\n      \"highest_close_date\": \"2025-03-14\",\n      \"highest_close\": 282.75,\n      \"lowest_close_date\": \"2024-01-03\",\n      \"lowest_close\": 132.8873,\n      \"return_from_lowest_close_to_end\": 0.1536,\n      \"highest_close_after_lowest\": 282.75\n    },\n    {\n      \"ticker\": \"TUPRS.IS\",\n      \"first_session\": \"2024-01-02\",\n      \"last_session\": \"2026-09-10\",\n      \"sessions\": 672,\n      \"start_close\": 144.0,\n      \"end_close\": 416.75,\n      \"total_return\": 1.8941,\n      \"max_drawdown\": -0.4235,\n      \"max_drawdown_peak_date\": \"2024-05-02\",\n      \"max_drawdown_peak_close\": 204.0,\n      \"max_drawdown_trough_date\": \"2025-05-07\",\n      \"max_drawdown_trough_close\": 117.6,\n      \"highest_close_date\": \"2026-09-10\",\n      \"highest_close\": 416.75,\n      \"lowest_close_date\": \"2025-05-07\",\n      \"lowest_close\": 117.6,\n      \"return_from_lowest_close_to_end\": 2.5438,\n      \"highest_close_after_lowest\": 416.75\n    }\n  ],\n  \"price_currency\": \"TRY\",\n  \"fundamental_currency\": \"TRY\",\n  \"vintage_policy\": \"verified_only\",\n  \"fundamental_dataset\": \"data/processed/fintables_tms29_observations.csv\",\n  \"warnings\": [\n    \"Single user-selected stock; selection/survivorship bias; no market-wide inference.\",\n    \"Nominal TRY returns, zero cash yield and zero-risk-free Sharpe.\",\n    \"Adjusted synthetic units; whole-lot execution and taxes not modeled.\",\n    \"BIST100 price-index basis differs from adjusted stock return basis.\",\n    \"Primary analysis uses one internally consistent post-TMS 29 basis; pre-2025 trading results are outside its evaluation window.\",\n    \"2026 is partial through the last cached session before the exclusive evaluation end.\",\n    \"KAP context is evidence for interpretation and does not alter any strategy score or order.\"\n  ],\n  \"source_document\": \"docs/DATA_SOURCES.md\",\n  \"execution_assumptions\": {\n    \"commission_bps_per_side\": 10.0,\n    \"slippage_bps_per_side\": 5.0,\n    \"initial_capital_try\": 100000.0,\n    \"signal_timing\": \"close decision, next stock-session open execution\"\n  }\n}",
+            "type": "text"
+          }
+        ],
+        "isError": false,
+        "structuredContent": {
+          "ticker": null,
+          "primary_ticker": "THYAO.IS",
+          "as_of": "2026-09-10",
+          "window": {
+            "start": "2024-01-01",
+            "end_inclusive": "2026-09-10"
+          },
+          "label_rule": {
+            "metric": "total_return (adjusted close, first to last session in the window)",
+            "label_by_rule": "HOLD",
+            "rule": "tickers ranked by total_return, highest first; descriptive statistics imply no signal, so label_by_rule is HOLD"
+          },
+          "ranking": [
+            {
+              "rank": 1,
+              "ticker": "TUPRS.IS",
+              "total_return": 1.8941,
+              "max_drawdown": -0.4235
+            },
+            {
+              "rank": 2,
+              "ticker": "KRDMD.IS",
+              "total_return": 0.8452,
+              "max_drawdown": -0.3579
+            },
+            {
+              "rank": 3,
+              "ticker": "PGSUS.IS",
+              "total_return": 0.1191,
+              "max_drawdown": -0.4801
+            }
+          ],
+          "answer_lines": [
+            "1. TUPRS.IS: total return +189.41% (2024-01-02 close 144.0 -> 2026-09-10 close 416.75); max drawdown -42.35% from peak 2024-05-02 to trough 2025-05-07; highest close 416.75 on 2026-09-10; lowest close 117.6 on 2025-05-07, rise from it to end +254.38%",
+            "2. KRDMD.IS: total return +84.52% (2024-01-02 close 25.2 -> 2026-09-10 close 46.5); max drawdown -35.79% from peak 2025-03-18 to trough 2025-06-19; highest close 47.48 on 2026-09-09; lowest close 21.08 on 2024-04-03, rise from it to end +120.59%",
+            "3. PGSUS.IS: total return +11.91% (2024-01-02 close 136.9793 -> 2026-09-10 close 153.3); max drawdown -48.01% from peak 2025-03-14 to trough 2026-08-31; highest close 282.75 on 2025-03-14; lowest close 132.8873 on 2024-01-03, rise from it to end +15.36%"
+          ],
+          "data": [
+            {
+              "ticker": "KRDMD.IS",
+              "first_session": "2024-01-02",
+              "last_session": "2026-09-10",
+              "sessions": 672,
+              "start_close": 25.2,
+              "end_close": 46.5,
+              "total_return": 0.8452,
+              "max_drawdown": -0.3579,
+              "max_drawdown_peak_date": "2025-03-18",
+              "max_drawdown_peak_close": 33.86,
+              "max_drawdown_trough_date": "2025-06-19",
+              "max_drawdown_trough_close": 21.74,
+              "highest_close_date": "2026-09-09",
+              "highest_close": 47.48,
+              "lowest_close_date": "2024-04-03",
+              "lowest_close": 21.08,
+              "return_from_lowest_close_to_end": 1.2059,
+              "highest_close_after_lowest": 47.48
+            },
+            {
+              "ticker": "PGSUS.IS",
+              "first_session": "2024-01-02",
+              "last_session": "2026-09-10",
+              "sessions": 673,
+              "start_close": 136.9793,
+              "end_close": 153.3,
+              "total_return": 0.1191,
+              "max_drawdown": -0.4801,
+              "max_drawdown_peak_date": "2025-03-14",
+              "max_drawdown_peak_close": 282.75,
+              "max_drawdown_trough_date": "2026-08-31",
+              "max_drawdown_trough_close": 147.0,
+              "highest_close_date": "2025-03-14",
+              "highest_close": 282.75,
+              "lowest_close_date": "2024-01-03",
+              "lowest_close": 132.8873,
+              "return_from_lowest_close_to_end": 0.1536,
+              "highest_close_after_lowest": 282.75
+            },
+            {
+              "ticker": "TUPRS.IS",
+              "first_session": "2024-01-02",
+              "last_session": "2026-09-10",
+              "sessions": 672,
+              "start_close": 144.0,
+              "end_close": 416.75,
+              "total_return": 1.8941,
+              "max_drawdown": -0.4235,
+              "max_drawdown_peak_date": "2024-05-02",
+              "max_drawdown_peak_close": 204.0,
+              "max_drawdown_trough_date": "2025-05-07",
+              "max_drawdown_trough_close": 117.6,
+              "highest_close_date": "2026-09-10",
+              "highest_close": 416.75,
+              "lowest_close_date": "2025-05-07",
+              "lowest_close": 117.6,
+              "return_from_lowest_close_to_end": 2.5438,
+              "highest_close_after_lowest": 416.75
+            }
+          ],
+          "price_currency": "TRY",
+          "fundamental_currency": "TRY",
+          "vintage_policy": "verified_only",
+          "fundamental_dataset": "data/processed/fintables_tms29_observations.csv",
+          "warnings": [
+            "Single user-selected stock; selection/survivorship bias; no market-wide inference.",
+            "Nominal TRY returns, zero cash yield and zero-risk-free Sharpe.",
+            "Adjusted synthetic units; whole-lot execution and taxes not modeled.",
+            "BIST100 price-index basis differs from adjusted stock return basis.",
+            "Primary analysis uses one internally consistent post-TMS 29 basis; pre-2025 trading results are outside its evaluation window.",
+            "2026 is partial through the last cached session before the exclusive evaluation end.",
+            "KAP context is evidence for interpretation and does not alter any strategy score or order."
+          ],
+          "source_document": "docs/DATA_SOURCES.md",
+          "execution_assumptions": {
+            "commission_bps_per_side": 10.0,
+            "slippage_bps_per_side": 5.0,
+            "initial_capital_try": 100000.0,
+            "signal_timing": "close decision, next stock-session open execution"
+          }
+        }
+      },
+      "result_sha256": "b9e1815a8836f6bb1c524cb5cd69dea3933c00e029b4755a4d80ddc1e21c520c",
+      "truncated_for_model": false
+    },
+    {
+      "index": 3,
+      "turn": 1,
+      "type": "assistant",
+      "started_at": "2026-12-02T09:30:13.263+00:00",
+      "finished_at": "2026-12-02T09:30:25.009+00:00",
+      "duration_s": 11.745,
+      "content": "<final_answer>\n{\"educational_label\": \"HOLD\", \"committed_evidence_ids\": [\"get_period_performance:KRDMD,PGSUS,TUPRS:2024-01-01 to 2026-09-10\"], \"explanation\": \"get_period_performance (summary): TUPRS.IS: total_return 189.41% (max_drawdown -42.35%, highest_close 416.75 on 2026-09-10, lowest_close 117.6 on 2024-05-07, return_from_lowest_close_to_end 2.5438); KRDMD.IS: total_return 84.52% (max_drawdown -35.79%, highest_close 47.48 on 2026-09-09, lowest_close 21.08 on 2024-04-03, return_from_lowest_close_to_end 1.2059); PGSUS.IS: total_return 11.91% (max_drawdown -48.01%, highest_close 282.75 on 2025-03-14, lowest_close 132.8873 on 2024-01-03, return_from_lowest_close_to_end 0.1536). label_rule: total_return (adjusted close, first to last session in the window); label_by_rule HOLD; tickers ranked by total_return, highest first. The summary shows no clear signal; label_by_rule is HOLD.\"}\n</final_answer>",
+      "tool_calls": [],
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 2588,
+        "prompt_tokens_details": {
+          "cached_tokens": 1028
+        },
+        "completion_tokens": 372,
+        "total_tokens": 2960
+      },
+      "system_fingerprint": "fp_ollama"
+    }
+  ],
+  "tools_called": [
+    "get_period_performance"
+  ],
+  "final_answer": "<final_answer>\n{\"educational_label\": \"HOLD\", \"committed_evidence_ids\": [\"get_period_performance:KRDMD,PGSUS,TUPRS:2024-01-01 to 2026-09-10\"], \"explanation\": \"get_period_performance (summary): TUPRS.IS: total_return 189.41% (max_drawdown -42.35%, highest_close 416.75 on 2026-09-10, lowest_close 117.6 on 2024-05-07, return_from_lowest_close_to_end 2.5438); KRDMD.IS: total_return 84.52% (max_drawdown -35.79%, highest_close 47.48 on 2026-09-09, lowest_close 21.08 on 2024-04-03, return_from_lowest_close_to_end 1.2059); PGSUS.IS: total_return 11.91% (max_drawdown -48.01%, highest_close 282.75 on 2025-03-14, lowest_close 132.8873 on 2024-01-03, return_from_lowest_close_to_end 0.1536). label_rule: total_return (adjusted close, first to last session in the window); label_by_rule HOLD; tickers ranked by total_return, highest first. The summary shows no clear signal; label_by_rule is HOLD.\"}\n</final_answer>",
+  "turns_used": 2,
+  "grounding_audit": {
+    "numbers_found": 15,
+    "grounded_count": 15,
+    "ungrounded_count": 0,
+    "all_grounded": true,
+    "grounded": [
+      {
+        "text": "189.41%",
+        "value": 189.41,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": 1.8941,
+        "scale": 100.0,
+        "abs_match": false
+      },
+      {
+        "text": "-42.35%",
+        "value": -42.35,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": -42.35,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "416.75",
+        "value": 416.75,
+        "decimals": 2,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 416.75,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "117.6",
+        "value": 117.6,
+        "decimals": 1,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 117.6,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "2.5438",
+        "value": 2.5438,
+        "decimals": 4,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 2.5438,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "84.52%",
+        "value": 84.52,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": 0.8452,
+        "scale": 100.0,
+        "abs_match": false
+      },
+      {
+        "text": "-35.79%",
+        "value": -35.79,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": -35.79,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "47.48",
+        "value": 47.48,
+        "decimals": 2,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 47.48,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "21.08",
+        "value": 21.08,
+        "decimals": 2,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 21.08,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "1.2059",
+        "value": 1.2059,
+        "decimals": 4,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 1.2059,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "11.91%",
+        "value": 11.91,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": 0.1191,
+        "scale": 100.0,
+        "abs_match": false
+      },
+      {
+        "text": "-48.01%",
+        "value": -48.01,
+        "decimals": 2,
+        "percent": true,
+        "is_year": false,
+        "tool_value": -48.01,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "282.75",
+        "value": 282.75,
+        "decimals": 2,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 282.75,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "132.8873",
+        "value": 132.8873,
+        "decimals": 4,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 132.8873,
+        "scale": 1.0,
+        "abs_match": false
+      },
+      {
+        "text": "0.1536",
+        "value": 0.1536,
+        "decimals": 4,
+        "percent": false,
+        "is_year": false,
+        "tool_value": 0.1536,
+        "scale": 1.0,
+        "abs_match": false
+      }
+    ],
+    "ungrounded": [],
+    "echoed_from_prompt": [],
+    "small_integers": [],
+    "years_ignored": [],
+    "evidence_values_indexed": 76,
+    "method": "src/bist_analytics/harness/grounding.py (audit only; answer never modified)"
+  },
+  "error": null
+}

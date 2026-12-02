@@ -86,7 +86,8 @@ def canonical_ticker(ticker):
     return candidate if candidate in known else ticker
 
 
-def selected(ticker, as_of):
+def _features(ticker):
+    """Full cached feature frame (all sessions) for one ticker."""
     a = analysis()
     ticker = canonical_ticker(ticker)
     if ticker == a.config.ticker:
@@ -97,6 +98,11 @@ def selected(ticker, as_of):
     else:
         allowed = [a.config.ticker] + sorted(a.universe_prices.keys())
         raise ToolError(f"INVALID_SYMBOL: {ticker!r} not in universe {allowed}")
+    return features
+
+
+def selected(ticker, as_of):
+    features = _features(ticker)
     day = parsed_date(as_of)
     if day < features.index[0] or day > features.index[-1]:
         raise ToolError(f"DATE_OUT_OF_SNAPSHOT: cached data covers {features.index[0].date()} through {features.index[-1].date()}")
@@ -490,7 +496,8 @@ def scan_indicator_events(ticker: str, start: str, end: str, rsi_above: float | 
     (give exactly one), optionally only when the session touched the Bollinger(20,2) band
     (band='upper': high >= upper band; band='lower': low <= lower band). Consecutive sessions
     are grouped into episodes; each reports dates, RSI, band touches/closes outside the band,
-    and the 10/20-session forward return (null if it would need data after end)."""
+    and the 10/20-session forward return. A forward return that needs sessions after end uses
+    the cached data and is flagged known_at_end=false; the label uses only known outcomes."""
     from bist_analytics.analysis.period import scan_indicator_events as scan
     ticker = canonical_ticker(ticker)
     if rsi_above is not None and rsi_above < 50:
@@ -507,7 +514,8 @@ def scan_indicator_events(ticker: str, start: str, end: str, rsi_above: float | 
                         "(RSI rose above a level, e.g. rsi_above=70) with band='upper'")
     window = _window(ticker, start, end)
     try:
-        result = scan(window, rsi_above=rsi_above, rsi_below=rsi_below, band=band)
+        result = scan(_features(ticker), rsi_above=rsi_above, rsi_below=rsi_below, band=band,
+                      start=window.index[0], end=window.index[-1])
     except ValueError as exc:
         raise ToolError(f"INVALID_ARGUMENT: {exc}") from exc
     summary = label_rules.summarize_indicator_scan(result, rsi_above=rsi_above, rsi_below=rsi_below)

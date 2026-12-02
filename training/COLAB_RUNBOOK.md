@@ -19,11 +19,11 @@ template and tool-call format are the same as 7B.
 
 ## 0. Before Colab (Windows)
 
-The dataset (v3) is already built and committed: `training/dataset/{train,eval}.jsonl`
+The dataset (v4: v3 plus the period / indicator-scan question types) is already built and committed: `training/dataset/{train,eval}.jsonl`
 and `audit.json`. To rebuild it, start Ollama and run:
 
 ```powershell
-.\.venv\Scripts\python.exe training\dataset\build.py --target 400 --seed 17
+.\.venv\Scripts\python.exe training\dataset\build.py --target 520 --seed 17
 ```
 
 It is deterministic for a given seed and data snapshot. `audit.json` records the SHA-256 of both splits.
@@ -57,7 +57,7 @@ os.chdir("/content/bist")
 ```python
 from google.colab import drive
 drive.mount("/content/drive")
-RUN_DIR = "/content/drive/MyDrive/bist_lora_run_v3"
+RUN_DIR = "/content/drive/MyDrive/bist_lora_run_v4"
 os.makedirs(RUN_DIR, exist_ok=True)
 ```
 
@@ -107,6 +107,14 @@ files.download(f"{RUN_DIR}/bist_lora.gguf")
 
 ## 2. Install locally (Windows)
 
+Keep the previous model first, so the old and new adapters can be compared (the v3 GGUF is
+also kept on disk):
+
+```powershell
+ollama cp bist-qwen bist-qwen-v3
+Copy-Item training/bist_lora.gguf training/bist_lora_v3.gguf
+```
+
 ```powershell
 Expand-Archive ~/Downloads/bist_adapter.zip -DestinationPath training/adapter -Force
 Move-Item training/adapter/training_run.json training/config/hyperparams.json -Force
@@ -130,6 +138,15 @@ Rename-Item outputs\harness\baseline_local.score.json finetuned.score.json -Forc
 ```
 
 The report lands at `outputs/training/base_vs_finetuned.md`. Refresh `docs/MODEL_CARD.md` from it.
+
+v4 also scores the instructor's six sample questions (held out of the dataset), old vs new:
+
+```powershell
+.\.venv\Scripts\python.exe training\eval\instructor_questions.py --model bist-qwen-v3
+.\.venv\Scripts\python.exe training\eval\instructor_questions.py --model bist-qwen
+```
+
+Adopt v4 only if it improves these without regressing the 20-question metrics above.
 
 ## 4. Presentation traces and submission
 

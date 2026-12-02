@@ -1,0 +1,120 @@
+{
+  "model": "bist-qwen-v3",
+  "passed": 11,
+  "total": 21,
+  "questions": [
+    {
+      "id": "I1",
+      "tools_called": [
+        "scan_indicator_events"
+      ],
+      "label": "WATCH",
+      "ungrounded": [],
+      "checks": {
+        "episode date": true,
+        "20-day outcome": true,
+        "band answered": true
+      },
+      "passed": 3,
+      "total": 3,
+      "answer": "<final_answer>\n{\"educational_label\": \"WATCH\", \"committed_evidence_ids\": [\"scan_indicator_events:KRDMD.IS:2024-01-01:2026-09-10:rsi_above80\"], \"explanation\": \"scan_indicator_events for KRDMD.IS (10 sessions from 2024-01-01 to 2026-09-10, RSI above 80): 1 episode (2 matching sessions, first 2026-05-11: extreme RSI 83.0, close above upper Bollinger band on 2 of 2 days; next 10 sessions -10.01% (turned down); next 20 sessions -10.91% (turned down)). label_rule: forward_20d of each episode (close-to-close from the episode's first day): overbought episode (forward_20d < 0) is TECHNICAL_REVERSAL_CANDIDATE, oversold episode (forward_20d > 0) is WATCH. label_by_rule: WATCH. Selected: WATCH.\"}\n</final_answer>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I1.trace.json"
+    },
+    {
+      "id": "I2",
+      "tools_called": [
+        "scan_indicator_events",
+        "explanation",
+        "scan_indicator_events",
+        "explanation"
+      ],
+      "label": "WATCH",
+      "ungrounded": [],
+      "checks": {
+        "event 2024-04": true,
+        "event 2024-08": false,
+        "event 2025-10": false,
+        "10-day outcome": true,
+        "20-day outcome": false
+      },
+      "passed": 2,
+      "total": 5,
+      "answer": "<tool_call>\n{\"name\": \"explanation\", \"arguments\": {}}\n</tool_call>\n\n<final_answer>\n{\"educational_label\": \"WATCH\", \"committed_evidence_ids\": [\"scan_indicator_events:KRDMD.IS:2024-01-01:2026-09-10:rsi_below:30.0:lower\"], \"explanation\": \"scan_indicator_events for KRDMD (RSI below 30, lower band) from 2024-01-01 to 2026-09-10: 3 episodes (summary): first_date 2024-04-02, extreme RSI 25.7; next 10 sessions +17.89% (turned up); last_session 2026-09-10, rsi 58.0, bb_upper 48.0523, bb_lower 42.3257. label_rule: forward_20d of each episode (close-to-close from the episode's first day): overbought episode (forward_20d < 0) is WATCH, oversold episode (forward_20d > 0) is TECHNICAL_REVERSAL_CANDIDATE. label_by_rule: WATCH. Selected: WATCH.\"}\n</tool_call>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I2.trace.json"
+    },
+    {
+      "id": "I3",
+      "tools_called": [
+        "get_period_performance"
+      ],
+      "label": "HOLD",
+      "ungrounded": [],
+      "checks": {
+        "total return": true,
+        "max drawdown": true,
+        "peak date": false
+      },
+      "passed": 2,
+      "total": 3,
+      "answer": "<final_answer>\n{\"educational_label\": \"HOLD\", \"committed_evidence_ids\": [\"get_period_performance:PGSUS.IS:2024-01-01-2026-09-10\"], \"explanation\": \"get_period_performance for PGSUS.IS (2024-01-01 to 2026-09-10): total_return 0.1191 (highest among tickers, rank 1); max_drawdown -0.4801 (highest among tickers, rank 1). label_rule: total_return, highest first; descriptive statistics imply no signal, so label_by_rule is HOLD. Label is HOLD.\"}\n</final_answer>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I3.trace.json"
+    },
+    {
+      "id": "I4",
+      "tools_called": [
+        "scan_indicator_events",
+        "scan_indicator_events",
+        "calculate_indicators",
+        "calculate_scores"
+      ],
+      "label": null,
+      "ungrounded": [],
+      "checks": {
+        "September event": true,
+        "March event": false,
+        "March 20-day outcome": false
+      },
+      "passed": 1,
+      "total": 3,
+      "answer": "<final_answer>\n{\"educational_label\": \"ANALYSIS_UNSAFE: fundamentals unavailable for PGSUS.IS (see fundamentals_available=false in the calculate_scores summary). Label is ANALYSIS_UNSAFE.\", \"committed_evidence_ids\": [\"scan_indicator_events:PGSUS.IS, 2025-09-01 to 2026-03-01, rsi_below 30.0 band lower\", \"calculate_indicators:PGSUS.IS, 2026-02-27\"], \"explanation\": \"scan_indicator_events (summary): RSI below 30.0 (lower band) for 3 episodes (first dates 2025-09-03, 2025-09-29, 2025-10-17), with reversal_20d -0.0087 to -0.0463 (highest_forward_20d 2025-10-17: -0.0087). label_rule: overbought (rsi_above) episodes have forward_20d < 0; oversold (rsi_below) episodes have forward_20d > 0. No in-sample trades, only outcomes known at end. label_by_rule WATCH. The periods were oversold (rsi_below 30.0), so it would have been an oversold episode: forward_20d would be > 0. The summary shows no clear direction for PGSUS.IS, so the label is ANALYSIS_UNSAFE.\"}\n</final_answer>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I4.trace.json"
+    },
+    {
+      "id": "I5",
+      "tools_called": [
+        "get_period_performance",
+        "scan_indicator_events",
+        "calculate_indicators"
+      ],
+      "label": "ANALYSIS_UNSAFE",
+      "ungrounded": [],
+      "checks": {
+        "rise from low": false,
+        "RSI above 80": false,
+        "label": false
+      },
+      "passed": 0,
+      "total": 3,
+      "answer": "<final_answer>\n{\"educational_label\": \"ANALYSIS_UNSAFE\", \"committed_evidence_ids\": [\"get_period_performance:TUPRS.IS:2026-07-01:2020-09-10\", \"scan_indicator_events:TUPRS.IS:2026-07-01:2020-09-10:rsi_above80_upper\", \"calculate_indicators:TUPRS.IS:2020-09-10\"], \"explanation\": \"calculate_indicators returned an error: DATE_OUT_OF_SNAPSHOT. The other two tools also returned errors for the same date range (INVALID_WINDOW). These tools rely on data that is not available, so their results are not reliable. The label is ANALYSIS_UNSAFE.\"}\n</final_answer>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I5.trace.json"
+    },
+    {
+      "id": "I6",
+      "tools_called": [
+        "get_period_performance"
+      ],
+      "label": "HOLD",
+      "ungrounded": [],
+      "checks": {
+        "TUPRS return": true,
+        "KRDMD return": true,
+        "PGSUS return": true,
+        "ranking order": false
+      },
+      "passed": 3,
+      "total": 4,
+      "answer": "<final_answer>\n{\"educational_label\": \"HOLD\", \"committed_evidence_ids\": [\"get_period_performance:KRDMD,PGSUS,TUPRS:2024-01-01 to 2026-09-10\"], \"explanation\": \"get_period_performance (summary): TUPRS.IS: total_return 189.41% (max_drawdown -42.35%, highest_close 416.75 on 2026-09-10, lowest_close 117.6 on 2024-05-07, return_from_lowest_close_to_end 2.5438); KRDMD.IS: total_return 84.52% (max_drawdown -35.79%, highest_close 47.48 on 2026-09-09, lowest_close 21.08 on 2024-04-03, return_from_lowest_close_to_end 1.2059); PGSUS.IS: total_return 11.91% (max_drawdown -48.01%, highest_close 282.75 on 2025-03-14, lowest_close 132.8873 on 2024-01-03, return_from_lowest_close_to_end 0.1536). label_rule: total_return (adjusted close, first to last session in the window); label_by_rule HOLD; tickers ranked by total_return, highest first. The summary shows no clear signal; label_by_rule is HOLD.\"}\n</final_answer>",
+      "trace": "outputs\\harness\\instructor_questions\\bist-qwen-v3.I6.trace.json"
+    }
+  ]
+}
